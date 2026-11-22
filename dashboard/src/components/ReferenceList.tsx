@@ -23,7 +23,7 @@ const INITIAL_PAGE_SIZE = 10;
 
 interface ReferenceListProps<T extends object> {
   title: string;
-  createLabel: string;
+  createLabel?: string;
   createPath: string;
   refreshToken?: number;
   actionError?: string | null;
@@ -164,7 +164,7 @@ export default function ReferenceList<T extends object>({
               </IconButton>
             </span>
           </Tooltip>
-          <Tooltip title={createLabel} placement="bottom">
+          <Tooltip title={createLabel} hidden={createLabel ? false : true} placement="bottom">
             <Button
               variant="contained"
               startIcon={<AddIcon />}

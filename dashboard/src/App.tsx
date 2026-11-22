@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 
 import Login from "./pages/login";
 
@@ -35,6 +35,7 @@ function App() {
           <BrowserRouter>
             <Routes>
               <Route path="/" element={<Home />}>
+                <Route index element={<Navigate to="/visites" replace/>} />
                 <Route path="/visites" element={<Visites />} />
                 <Route path="/visites/new" element={<NewVisitePage />} />
                 <Route path="/visites/edit/:id" element={<EditVisitePage />} />

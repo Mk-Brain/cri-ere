@@ -7,21 +7,30 @@ export class APIClient {
 ).replace(/\/+$/, "");
 
 static async request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const user = getAuth(app).currentUser;
+  const auth = getAuth(app);
+  await auth.authStateReady();
+  const user = auth.currentUser;
   if (!user) {
     throw new Error("Connecte-toi pour accéder aux messages.");
   }
 
-  const token = await user.getIdToken();
-  const response = await fetch(`${APIClient.API_BASE_URL}${path}`, {
-    ...init,
-    headers: {
-      Accept: "application/json",
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
-      ...init.headers,
-      Authorization: `Bearer ${token}`,
-    },
-  });
+  const executeRequest = async (forceRefresh: boolean) => {
+    const token = await user.getIdToken(forceRefresh);
+    return fetch(`${APIClient.API_BASE_URL}${path}`, {
+      ...init,
+      headers: {
+        Accept: "application/json",
+        ...(init.body ? { "Content-Type": "application/json" } : {}),
+        ...init.headers,
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  };
+
+  let response = await executeRequest(false);
+  if (response.status === 401) {
+    response = await executeRequest(true);
+  }
 
   if (!response.ok) {
     const responseText = await response.text();

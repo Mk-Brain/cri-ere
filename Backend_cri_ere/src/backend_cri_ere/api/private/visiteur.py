@@ -189,7 +189,7 @@ def addvisiteur(
         created_visiteur = crudOperator.create(session=session, obj_in=new_visiteur)
         return created_visiteur.model_dump()
 
-# TODO: corrriger les problèe de token expiré
+
 
 @router.patch("/{id_visiteur}")
 def updatevisiteur(

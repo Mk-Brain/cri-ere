@@ -17,19 +17,10 @@ export default function Home() {
 const {user, loading} = useAuth()
 const navigate = useNavigate()
 React.useEffect(()=>{
-  
-  if (user) {
-    user.getIdToken().then((value)=>{
-      console.log("User is signed in with UID:", value);
-    });
-    //navigate("/visites")
-    // ...
-  } else {
-    // User is signed out
+  if (!loading && !user) {
     navigate("/login")
   }
-
-},[navigate, user])
+},[navigate, user, loading])
 
   const theme = useTheme();
 

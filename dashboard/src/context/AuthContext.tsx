@@ -1,4 +1,4 @@
-import { getAuth, onAuthStateChanged, type User } from "firebase/auth";
+import { getAuth, onIdTokenChanged, type User } from "firebase/auth";
 import { useEffect, useState } from "react";
 import { app } from "../services/firebaseAuth";
 import { AuthContext } from "../hooks/useAuthContext";
@@ -9,8 +9,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const auth = getAuth(app);
 
   useEffect(() => {
-    // S'abonner aux changements d'état d'authentification
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+    const unsubscribe = onIdTokenChanged(auth, (currentUser) => {
       setUser(currentUser);
       setLoading(false);
     });

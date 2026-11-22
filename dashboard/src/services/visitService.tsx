@@ -102,4 +102,3 @@ export async function deleteOne(id: number): Promise<void> {
   await APIClient.request<void>(`/visites/delete/${id}`, { method: "DELETE" });
 }
 
-// TODO: revoir l'ajout et la mise à jour des visite dans le dashbord (les end point)

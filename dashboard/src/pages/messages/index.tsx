@@ -107,7 +107,7 @@ export const Messages = ()=>{
     <>
   <ReferenceList<VisitorMessage>
     title="Messages"
-    createLabel="Créer un message"
+    
     createPath="/messages/new"
     idField="id_message"
     columns={defineColumns(handleDelete, setSelectedMessage)}

@@ -1,4 +1,4 @@
-from sqlmodel import Relationship, SQLModel, Field
+from sqlmodel import Column, Relationship, SQLModel, Field, Text
 
 from typing import TYPE_CHECKING, Any
 
@@ -28,7 +28,10 @@ class Parcours(ParcoursBase, table=True):
     )
 
     nom: str
-    description: str | None = None
+    description: str | None = Field(
+        default=None,
+        sa_column=Column(Text)
+    )
 
     # Relations
     visites: list["Visite"] = Relationship(
