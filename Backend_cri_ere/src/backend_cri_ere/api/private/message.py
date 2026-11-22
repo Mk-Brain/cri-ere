@@ -123,7 +123,7 @@ def get_messages(
 def get_message(
     id_message: int,
     user: Administrateur = Depends(get_current_user),
-) -> dict[str, Any]:
+) -> VisitorMessagePublic:
     with db_session() as session:
         message = crudOperator.get(session, id_message)
         if message is None:
@@ -131,7 +131,11 @@ def get_message(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Identifiant de message invalide",
             )
-        return message.model_dump()
+        if message.id_message_parent is not None:
+            parent_message = crudOperator.get(session, message.id_message_parent)
+            if parent_message is not None:
+                message = parent_message
+        return VisitorMessagePublic.model_validate(message)
 
 
 @router.post("/{id_message}/reply", status_code=status.HTTP_201_CREATED)

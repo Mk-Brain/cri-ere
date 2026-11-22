@@ -200,11 +200,25 @@ export default function ReferenceList<T extends object>({
             onSortModelChange={handleSortChange}
             filterModel={filterModel}
             onFilterModelChange={handleFilterChange}
+            onRowClick={(params, event) => {
+              const target = event.target;
+              if (
+                target instanceof Element &&
+                target.closest("button, [role='button'], input, select")
+              ) {
+                return;
+              }
+              const id = params.row[String(idField)];
+              navigate(`${pathname}/${encodeURIComponent(String(id))}`, {
+                state: { record: params.row },
+              });
+            }}
             disableRowSelectionOnClick
             loading={isLoading}
             showToolbar
             pageSizeOptions={[5, INITIAL_PAGE_SIZE, 25]}
             sx={{
+              "& .MuiDataGrid-row": { cursor: "pointer" },
               [`& .${gridClasses.columnHeader}, & .${gridClasses.cell}`]: {
                 outline: "transparent",
               },

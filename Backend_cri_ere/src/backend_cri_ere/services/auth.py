@@ -14,7 +14,7 @@ async def get_current_user(
 ) -> AdminPublic:
     token = credentials.credentials
     try:
-        decoded_token = auth.verify_id_token(token)
+        decoded_token = auth.verify_id_token(token, clock_skew_seconds=10)
     except FirebaseError as error:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

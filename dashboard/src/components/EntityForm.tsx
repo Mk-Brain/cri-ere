@@ -2,6 +2,7 @@ import * as React from "react";
 import TextField from "@mui/material/TextField";
 import { useNavigate } from "react-router";
 import FormPage from "./FormPage";
+import PhoneField from "./PhoneField";
 
 export type EntityFormValues = Record<string, string>;
 
@@ -100,28 +101,41 @@ export default function EntityForm({
       isSubmitting={isSubmitting}
       submitDisabled={isLoading || !!loadError}
     >
-      {fields.map((field) => (
-        <TextField
-          key={field.name}
-          name={field.name}
-          label={field.label}
-          type={field.type ?? "text"}
-          value={values[field.name] ?? ""}
-          onChange={(event) =>
-            setValues((current) => ({
-              ...current,
-              [field.name]: event.target.value,
-            }))
-          }
-          required={field.required}
-          multiline={field.multiline}
-          minRows={field.minRows}
-          slotProps={
-            field.type === "time" ? { htmlInput: { step: 60 } } : undefined
-          }
-          fullWidth
-        />
-      ))}
+      {fields.map((field) =>
+        field.type === "tel" ? (
+          <PhoneField
+            key={field.name}
+            name={field.name}
+            label={field.label}
+            value={values[field.name] ?? ""}
+            onChange={(value) =>
+              setValues((current) => ({ ...current, [field.name]: value }))
+            }
+            required={field.required}
+          />
+        ) : (
+          <TextField
+            key={field.name}
+            name={field.name}
+            label={field.label}
+            type={field.type ?? "text"}
+            value={values[field.name] ?? ""}
+            onChange={(event) =>
+              setValues((current) => ({
+                ...current,
+                [field.name]: event.target.value,
+              }))
+            }
+            required={field.required}
+            multiline={field.multiline}
+            minRows={field.minRows}
+            slotProps={
+              field.type === "time" ? { htmlInput: { step: 60 } } : undefined
+            }
+            fullWidth
+          />
+        ),
+      )}
     </FormPage>
   );
 }

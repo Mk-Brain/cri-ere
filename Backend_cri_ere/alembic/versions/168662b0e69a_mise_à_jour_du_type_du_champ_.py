@@ -33,4 +33,3 @@ def downgrade() -> None:
                existing_nullable=True)
     # ### end Alembic commands ###
 
-# TODO: ajouter une icone clicable pour créer une visite depuis un Visiteur

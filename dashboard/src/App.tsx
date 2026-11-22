@@ -23,6 +23,7 @@ import EditGuidePage from "./components/edits/EditGuide";
 import EditCreneauPage from "./components/edits/EditCreneau";
 import EditVisiteurPage from "./components/edits/EditVisiteur";
 import EditVisitePage from "./components/edits/EditVisite";
+import RecordDetailPage from "./components/RecordDetailPage";
 import { AuthProvider } from "./context/AuthContext";
 
 function App() {
@@ -39,21 +40,45 @@ function App() {
                 <Route path="/visites" element={<Visites />} />
                 <Route path="/visites/new" element={<NewVisitePage />} />
                 <Route path="/visites/edit/:id" element={<EditVisitePage />} />
+                <Route
+                  path="/visites/:id"
+                  element={<RecordDetailPage entity="visite" />}
+                />
                 <Route path="/messages" element={<Messages />} />
+                <Route
+                  path="/messages/:id"
+                  element={<RecordDetailPage entity="message" />}
+                />
                 <Route path="/visiteurs" element={<Visiteurs />} />
                 <Route path="/visiteurs/new" element={<NewVisiteurPage />} />
+                <Route
+                  path="/visiteurs/:id"
+                  element={<RecordDetailPage entity="visiteur" />}
+                />
                 <Route
                   path="/visiteurs/edit/:id"
                   element={<EditVisiteurPage />}
                 />
                 <Route path="/crenaux" element={<Creneaux />} />
                 <Route path="/crenaux/new" element={<NewCreneauPage />} />
+                <Route
+                  path="/crenaux/:id"
+                  element={<RecordDetailPage entity="creneau" />}
+                />
                 <Route path="/crenaux/edit/:id" element={<EditCreneauPage />} />
                 <Route path="/guides" element={<Guides />} />
                 <Route path="/guides/new" element={<NewGuidePage />} />
+                <Route
+                  path="/guides/:id"
+                  element={<RecordDetailPage entity="guide" />}
+                />
                 <Route path="/guides/edit/:id" element={<EditGuidePage />} />
                 <Route path="/parcours" element={<Parcours />} />
                 <Route path="/parcours/new" element={<NewParcoursPage />} />
+                <Route
+                  path="/parcours/:id"
+                  element={<RecordDetailPage entity="parcours" />}
+                />
                 <Route
                   path="/parcours/edit/:id"
                   element={<EditParcoursPage />}

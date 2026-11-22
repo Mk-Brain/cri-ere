@@ -5,6 +5,7 @@ import { APIClient } from "./apiClient";
 
 export interface VisitCreationData {
   visiteur: {
+    id_visiteur?: number;
     nom: string;
     prenom?: string;
     email: string;

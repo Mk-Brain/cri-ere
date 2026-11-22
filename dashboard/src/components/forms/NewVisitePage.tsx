@@ -1,4 +1,5 @@
 import * as React from "react";
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
 import Divider from "@mui/material/Divider";
@@ -15,13 +16,15 @@ import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import dayjs, { type Dayjs } from "dayjs";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import FormPage from "../FormPage";
+import PhoneField from "../PhoneField";
 import {
   createOne as createVisit,
   getAvailabilityOptions,
 } from "../../services/visitService";
 import { checkByPhone } from "../../services/visiteurService";
+import type { Visiteur } from "../../types/DomainTypes";
 import type {
   FormFieldValue,
   OptionItem,
@@ -44,9 +47,30 @@ const INITIAL_FORM_STATE: VisitFormState = {
   errors: {},
 };
 
+function getInitialFormState(visitor?: Visiteur): VisitFormState {
+  return {
+    values: {
+      ...INITIAL_FORM_STATE.values,
+      nom: visitor?.nom ?? "",
+      prenom: visitor?.prenom ?? "",
+      email: visitor?.email ?? "",
+      telephone: visitor?.telephone ?? "",
+    },
+    errors: {},
+  };
+}
+
 export default function NewVisitePage() {
   const navigate = useNavigate();
-  const [formState, setFormState] = React.useState(INITIAL_FORM_STATE);
+  const location = useLocation();
+  const navigationState = location.state as { visitor?: Visiteur } | null;
+  const selectedVisitor =
+    navigationState?.visitor?.id_visiteur != null
+      ? navigationState.visitor
+      : undefined;
+  const [formState, setFormState] = React.useState(() =>
+    getInitialFormState(selectedVisitor),
+  );
   const [availability, setAvailability] = React.useState<{
     date: string;
     parcours: OptionItem[];
@@ -142,13 +166,15 @@ export default function NewVisitePage() {
   }, [formState.values.date_visite]);
 
   React.useEffect(() => {
+    if (selectedVisitor) return;
     const timeout = window.setTimeout(() => {
       setDebouncedPhoneLookup(phoneLookup.trim());
     }, 500);
     return () => window.clearTimeout(timeout);
-  }, [phoneLookup]);
+  }, [phoneLookup, selectedVisitor]);
 
   React.useEffect(() => {
+    if (selectedVisitor) return;
     const phone = debouncedPhoneLookup;
     if (phone.length < 6) {
       setFormState((current) => ({
@@ -207,7 +233,7 @@ export default function NewVisitePage() {
     return () => {
       isCurrent = false;
     };
-  }, [debouncedPhoneLookup]);
+  }, [debouncedPhoneLookup, selectedVisitor]);
 
   const availabilityDate = formState.values.date_visite?.isValid()
     ? formState.values.date_visite.format("YYYY-MM-DD")
@@ -245,12 +271,12 @@ export default function NewVisitePage() {
   );
 
   const handleReset = React.useCallback(() => {
-    setFormState(INITIAL_FORM_STATE);
+    setFormState(getInitialFormState(selectedVisitor));
     setSubmitError(null);
-    setPhoneLookup("");
+    setPhoneLookup(selectedVisitor?.telephone ?? "");
     setDebouncedPhoneLookup("");
     editedVisitorFieldsRef.current = { nom: false, prenom: false, email: false };
-  }, []);
+  }, [selectedVisitor]);
 
   const handleSubmit = React.useCallback(
     async (event: React.FormEvent<HTMLFormElement>) => {
@@ -311,6 +337,9 @@ export default function NewVisitePage() {
       try {
         await createVisit({
           visiteur: {
+            ...(selectedVisitor?.id_visiteur != null
+              ? { id_visiteur: selectedVisitor.id_visiteur }
+              : {}),
             nom: nom.trim(),
             prenom: prenom?.trim() || undefined,
             email: email.trim(),
@@ -335,7 +364,7 @@ export default function NewVisitePage() {
         setIsSubmitting(false);
       }
     },
-    [formState, navigate],
+    [formState, navigate, selectedVisitor],
   );
 
   const handleTextChange = React.useCallback(
@@ -405,20 +434,35 @@ export default function NewVisitePage() {
         </Box>
       ) : (
         <FormGroup>
+          {selectedVisitor && (
+            <Alert severity="info">
+              Cette visite sera créée pour{" "}
+              <strong>
+                {selectedVisitor.prenom
+                  ? `${selectedVisitor.prenom} `
+                  : ""}
+                {selectedVisitor.nom}
+              </strong>
+              .
+            </Alert>
+          )}
           <Typography variant="h6" sx={{ mb: 1, color: "primary.main" }}>
             Informations du visiteur
           </Typography>
           <Grid container spacing={2} sx={{ mb: 1 }}>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
+              <PhoneField
                 value={values.telephone ?? ""}
-                onChange={handleTextChange}
+                onChange={(value) => {
+                  setPhoneLookup(value);
+                  handleFieldChange("telephone", value);
+                }}
                 name="telephone"
                 label="Téléphone"
                 required
+                disabled={!!selectedVisitor}
                 error={!!errors.telephone}
                 helperText={errors.telephone ?? " "}
-                fullWidth
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
@@ -429,6 +473,7 @@ export default function NewVisitePage() {
                 name="email"
                 label="Adresse email"
                 required
+                disabled={!!selectedVisitor}
                 error={!!errors.email}
                 helperText={errors.email ?? " "}
                 fullWidth
@@ -441,6 +486,7 @@ export default function NewVisitePage() {
                 name="nom"
                 label="Nom"
                 required
+                disabled={!!selectedVisitor}
                 error={!!errors.nom}
                 helperText={errors.nom ?? " "}
                 fullWidth
@@ -452,6 +498,7 @@ export default function NewVisitePage() {
                 onChange={handleTextChange}
                 name="prenom"
                 label="Prénom"
+                disabled={!!selectedVisitor}
                 error={!!errors.prenom}
                 helperText={errors.prenom ?? " "}
                 fullWidth

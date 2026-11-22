@@ -291,5 +291,4 @@ def send_visit_email(
     return VisitEmailResponse(message="Le courriel a été envoyé et historisé.")
 
 
-# TODO: Ajouter une selecteur pour le code du pays avant les numeros de téléphone
 # TODO: Ajouteter un rappel email auto pour la visite

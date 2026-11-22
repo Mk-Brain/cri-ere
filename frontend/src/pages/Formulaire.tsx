@@ -1,5 +1,7 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import PhoneInputModule from "react-phone-input-2";
+import "react-phone-input-2/lib/style.css";
 import "../css/formulaire.css";
 import { useDebounce } from "../hooks/useDebounce";
 
@@ -14,6 +16,25 @@ import type {
   ReservationFormData,
   ReservationResult,
 } from "../types/DomainTypes";
+
+const isPhoneInputComponent = (
+  value: unknown,
+): value is typeof PhoneInputModule => typeof value === "function";
+
+function resolvePhoneInput(module: unknown) {
+  const component =
+    typeof module === "object" && module !== null && "default" in module
+      ? module.default
+      : module;
+
+  if (!isPhoneInputComponent(component)) {
+    throw new TypeError("Le composant de saisie du téléphone est invalide.");
+  }
+
+  return component;
+}
+
+const PhoneInput = resolvePhoneInput(PhoneInputModule);
 
 function getTodayDate(): string {
   const today = new Date();
@@ -33,12 +54,21 @@ export const Formulaire = () => {
   const debouncedReservationDate = useDebounce(reservationDate);
   const [phoneLookup, setPhoneLookup] = useState("");
   const debouncedPhoneLookup = useDebounce(phoneLookup);
+  const telephoneInputRef = useRef<HTMLInputElement>(null);
   const [emailValue, setEmailValue] = useState("");
   const [nomValue, setNomValue] = useState("");
   const [prenomValue, setPrenomValue] = useState("");
   const [currentStep, setCurrentStep] = useState(1);
   const contactStepRef = useRef<HTMLFieldSetElement>(null);
   const dateStepRef = useRef<HTMLFieldSetElement>(null);
+
+  useEffect(() => {
+    telephoneInputRef.current?.setCustomValidity(
+      /^\d{8,15}$/.test(phoneLookup)
+        ? ""
+        : "Saisissez un numéro de téléphone valide.",
+    );
+  }, [phoneLookup]);
   const editedVisitorFieldsRef = useRef({
     email: false,
     nom: false,
@@ -121,7 +151,7 @@ export const Formulaire = () => {
         nom: String(formData.get("nom") ?? "").trim(),
         prenom: String(formData.get("prenom") ?? "").trim() || undefined,
         email: String(formData.get("email") ?? "").trim(),
-        telephone: String(formData.get("telephone") ?? "").trim(),
+        telephone: phoneLookup.trim(),
       },
       visite: {
         date_visite: String(formData.get("date_visite") ?? ""),
@@ -256,22 +286,30 @@ export const Formulaire = () => {
           >
             <legend>Vos coordonnées</legend>
             <div className="form-row">
-              <label className="field">
-                <span className="field-label">Téléphone</span>
-                <input
-                  type="tel"
-                  name="telephone"
-                  placeholder="Votre numéro de téléphone"
-                  autoComplete="tel"
-                  maxLength={50}
-                  required
+              <div className="field">
+                <label className="field-label" htmlFor="reservation-telephone">
+                  Téléphone
+                </label>
+                <PhoneInput
+                  country="cm"
+                  preferredCountries={["cm", "fr"]}
+                  enableSearch
+                  countryCodeEditable={false}
                   value={phoneLookup}
-                  onInput={(event) => {
-                    const value = event.currentTarget.value.trim();
-                    setPhoneLookup(value);
+                  onChange={setPhoneLookup}
+                  inputProps={{
+                    id: "reservation-telephone",
+                    name: "telephone",
+                    ref: telephoneInputRef,
+                    placeholder: "Votre numéro de téléphone",
+                    autoComplete: "tel",
+                    required: true,
+                    "aria-label": "Téléphone",
                   }}
+                  containerClass="reservation-phone-input"
+                  inputClass="reservation-phone-input-control"
                 />
-              </label>
+              </div>
               <label className="field">
                 <span className="field-label">Adresse e-mail</span>
                 <input

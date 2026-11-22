@@ -48,6 +48,7 @@ class VisitEmailResponse(BaseModel):
 
 
 class PrivateVisitorInput(BaseModel):
+    id_visiteur: int | None = Field(default=None, gt=0)
     nom: str = Field(min_length=1, max_length=255)
     prenom: str | None = Field(default=None, max_length=255)
     email: EmailStr = Field(max_length=254)
@@ -222,38 +223,47 @@ def addvisit(
                     detail="Le parcours, le créneau ou le guide sélectionné est introuvable.",
                 )
 
-            existing_visitors = session.exec(
-                select(Visiteur).where(
-                    or_(
-                        func.lower(Visiteur.email) == email,
-                        Visiteur.telephone == telephone,
+            if request_visitor.id_visiteur is not None:
+                visiteur = session.get(Visiteur, request_visitor.id_visiteur)
+                if visiteur is None:
+                    raise HTTPException(
+                        status_code=status.HTTP_404_NOT_FOUND,
+                        detail="Le visiteur sélectionné est introuvable.",
                     )
-                )
-            ).all()
-
-            if len(existing_visitors) > 1:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Ces coordonnées sont déjà associées à plusieurs visiteurs.",
-                )
-
-            visiteur = existing_visitors[0] if existing_visitors else None
-            if visiteur is not None:
-                visiteur.email = email
-                visiteur.telephone = telephone
-                visiteur.nom = request_visitor.nom
-                visiteur.prenom = request_visitor.prenom
                 visiteur_id = visiteur.id_visiteur
             else:
-                visiteur = Visiteur(
-                    nom=request_visitor.nom,
-                    prenom=request_visitor.prenom,
-                    email=email,
-                    telephone=telephone,
-                )
-                session.add(visiteur)
-                session.flush()
-                visiteur_id = visiteur.id_visiteur
+                existing_visitors = session.exec(
+                    select(Visiteur).where(
+                        or_(
+                            func.lower(Visiteur.email) == email,
+                            Visiteur.telephone == telephone,
+                        )
+                    )
+                ).all()
+
+                if len(existing_visitors) > 1:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Ces coordonnées sont déjà associées à plusieurs visiteurs.",
+                    )
+
+                visiteur = existing_visitors[0] if existing_visitors else None
+                if visiteur is not None:
+                    visiteur.email = email
+                    visiteur.telephone = telephone
+                    visiteur.nom = request_visitor.nom
+                    visiteur.prenom = request_visitor.prenom
+                    visiteur_id = visiteur.id_visiteur
+                else:
+                    visiteur = Visiteur(
+                        nom=request_visitor.nom,
+                        prenom=request_visitor.prenom,
+                        email=email,
+                        telephone=telephone,
+                    )
+                    session.add(visiteur)
+                    session.flush()
+                    visiteur_id = visiteur.id_visiteur
 
             created_visit = Visite(
                 date_visite=request_visit.date_visite,

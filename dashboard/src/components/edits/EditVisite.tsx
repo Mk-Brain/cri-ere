@@ -17,6 +17,7 @@ import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import dayjs, { type Dayjs } from "dayjs";
 import { useNavigate, useParams } from "react-router";
 import FormPage from "../FormPage";
+import PhoneField from "../PhoneField";
 import {
   getOne as getVisit,
   updateOne as updateVisit,
@@ -314,15 +315,14 @@ export default function EditVisitePage() {
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                value={values.telephone ?? ""}
-                onChange={handleTextChange}
+              <PhoneField
+                value={String(values.telephone ?? "")}
+                onChange={(value) => handleFieldChange("telephone", value)}
                 name="telephone"
                 label="Téléphone"
                 required
                 error={!!errors.telephone}
                 helperText={errors.telephone ?? " "}
-                fullWidth
               />
             </Grid>
           </Grid>

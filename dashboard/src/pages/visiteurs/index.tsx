@@ -2,6 +2,7 @@ import { GridActionsCellItem, type GridColDef } from "@mui/x-data-grid";
 import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
 import SendIcon from "@mui/icons-material/Send";
+import AddIcon from "@mui/icons-material/Add";
 import { type Visiteur } from "../../types/DomainTypes";
 import { deleteOne, getMany } from "../../services/visiteurService";
 import ReferenceList from "../../components/ReferenceList";
@@ -24,8 +25,17 @@ function createColumns(
       field: "actions",
       headerName: "Actions",
       type: "actions",
-      width: 100,
+      width: 140,
       getActions: ({ row }) => [
+        <GridActionsCellItem
+          key="create-visit"
+          icon={<AddIcon />}
+          label="Créer une visite"
+          disabled={row.id_visiteur == null}
+          onClick={() =>
+            navigate("/visites/new", { state: { visitor: row } })
+          }
+        />,
         <GridActionsCellItem
           key="send-messages"
           icon={<SendIcon />}

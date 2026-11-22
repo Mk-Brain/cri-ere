@@ -287,6 +287,6 @@ def create_public_reservation(
         ) from error
 
 
-# TODO: ajouter une table accapagnants pour enregistres les autre personnes de la visite
+# 
 # TODO: ajouter une tâche d'arrière plan pour changer automatiquement le status des visites non effectuées
 # TODO: ajouter un lien securisé pour permettre au visiteur de consulter, modifier ou annuler sa réservation
