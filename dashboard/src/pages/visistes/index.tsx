@@ -68,10 +68,12 @@ function VisitStatusCell({
   id,
   value,
   onStatusChange,
+  disabled,
 }: {
   id: number;
   value: unknown;
   onStatusChange: (id: number, status: StatutVisite) => Promise<void>;
+  disabled: boolean;
 }) {
   const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
   const [isUpdating, setIsUpdating] = React.useState(false);
@@ -97,7 +99,7 @@ function VisitStatusCell({
         aria-haspopup="menu"
         aria-expanded={Boolean(anchorEl)}
         onClick={(event) => setAnchorEl(event.currentTarget)}
-        disabled={isUpdating}
+        disabled={isUpdating || disabled}
       >
         <ArrowDropDownIcon />
       </IconButton>
@@ -110,6 +112,7 @@ function VisitStatusCell({
           <MenuItem
             key={status.value}
             selected={status.value === value}
+            disabled={disabled}
             onClick={() => void handleStatusSelect(status.value)}
           >
             {status.label}
@@ -151,6 +154,7 @@ function defineColumns(
           id={row.id_visite}
           value={value}
           onStatusChange={onStatusChange}
+          disabled={row.statut === StatutVisite.EFFECTUEE}
         />
       ),
     },
@@ -222,7 +226,12 @@ function defineColumns(
         <GridActionsCellItem
           key="edit-visit"
           icon={<EditIcon />}
-          label="Modifier"
+          label={
+            row.statut === StatutVisite.EFFECTUEE
+              ? "Modification désactivée pour une visite effectuée"
+              : "Modifier"
+          }
+          disabled={row.statut === StatutVisite.EFFECTUEE}
           onClick={() => navigate(`/visites/edit/${row.id_visite}`)}
         />,
         <GridActionsCellItem

@@ -304,6 +304,8 @@ export default function RecordDetailPage({
 
   const recordId = record ? getRecordId(entity, record) : id;
   const config = entityConfig[entity];
+  const isCompletedVisit =
+    entity === "visite" && record?.statut === StatutVisite.EFFECTUEE;
   const nestedVisitor =
     record?.visiteur &&
     typeof record.visiteur === "object" &&
@@ -563,6 +565,12 @@ export default function RecordDetailPage({
               <Button
                 variant="contained"
                 startIcon={<EditIcon />}
+                disabled={isCompletedVisit}
+                title={
+                  isCompletedVisit
+                    ? "Modification désactivée pour une visite effectuée"
+                    : undefined
+                }
                 onClick={() => navigate(config.editPath!(recordId))}
               >
                 Modifier
@@ -608,7 +616,11 @@ export default function RecordDetailPage({
                 <Button
                   key={status}
                   variant={record.statut === status ? "outlined" : "text"}
-                  disabled={isUpdatingStatus || record.statut === status}
+                  disabled={
+                    isUpdatingStatus ||
+                    record.statut === status ||
+                    isCompletedVisit
+                  }
                   onClick={() => void handleVisitStatus(status)}
                 >
                   {status.replaceAll("_", " ")}

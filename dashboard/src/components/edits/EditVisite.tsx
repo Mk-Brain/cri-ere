@@ -1,4 +1,5 @@
 import * as React from "react";
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
 import Divider from "@mui/material/Divider";
@@ -29,6 +30,7 @@ import {
 import { getAll as getParcours } from "../../services/parcoursService";
 import { getAll as getCreneaux } from "../../services/creneauService";
 import { getAll as getGuides } from "../../services/guideService";
+import { StatutVisite } from "../../types/DomainTypes";
 import type {
   FormFieldValue,
   OptionItem,
@@ -67,6 +69,9 @@ export default function EditVisitePage() {
   const [optionsError, setOptionsError] = React.useState<string | null>(null);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [visitStatus, setVisitStatus] = React.useState<StatutVisite | null>(
+    null,
+  );
 
   React.useEffect(() => {
     let isCurrent = true;
@@ -79,6 +84,10 @@ export default function EditVisitePage() {
         }
 
         const visit = await getVisit(visitId);
+        if (!isCurrent) return;
+        setVisitStatus(visit.statut);
+        if (visit.statut === StatutVisite.EFFECTUEE) return;
+
         const [visiteur, parcours, creneaux, guides] = await Promise.all([
           getVisiteur(visit.id_visiteur),
           getParcours(),
@@ -160,6 +169,8 @@ export default function EditVisitePage() {
     async (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       setSubmitError(null);
+      if (visitStatus === StatutVisite.EFFECTUEE) return;
+
       const { values } = formState;
       const {
         date_visite,
@@ -214,7 +225,7 @@ export default function EditVisitePage() {
         setIsSubmitting(false);
       }
     },
-    [formState, navigate, visitId],
+    [formState, navigate, visitId, visitStatus],
   );
 
   const handleTextChange = React.useCallback(
@@ -265,10 +276,18 @@ export default function EditVisitePage() {
       onReset={handleReset}
       error={submitError ?? optionsError}
       isSubmitting={isSubmitting}
-      submitDisabled={isLoadingOptions || !!optionsError}
+      submitDisabled={
+        isLoadingOptions ||
+        !!optionsError ||
+        visitStatus === StatutVisite.EFFECTUEE
+      }
       noValidate
     >
-      {isLoadingOptions ? (
+      {visitStatus === StatutVisite.EFFECTUEE ? (
+        <Alert severity="info">
+          Cette visite a déjà été effectuée. Sa modification est désactivée.
+        </Alert>
+      ) : isLoadingOptions ? (
         <Box sx={{ display: "flex", justifyContent: "center", p: 5 }}>
           <CircularProgress />
         </Box>
@@ -340,6 +359,7 @@ export default function EditVisitePage() {
                   value={values.date_visite ? dayjs(values.date_visite) : null}
                   onChange={handleDateChange}
                   format="DD/MM/YYYY"
+                  disabled={isLoadingOptions || !!optionsError || isSubmitting}
                   slotProps={{
                     textField: {
                       error: !!errors.date_visite,
