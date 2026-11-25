@@ -39,3 +39,15 @@ Pour appliquer les migrations suivantes :
 ```bash
 uv run alembic upgrade head
 ```
+
+## Rappels de visite
+
+APScheduler vérifie les visites au démarrage puis tous les jours à 9 h 40
+(heure de Douala). Il envoie un rappel aux visites encore en attente trois
+jours avant leur date et le jour même. Les envois sont suivis dans la table
+`rappels_visite` afin d'éviter les doublons ; les erreurs d'envoi sont
+journalisées. Appliquer les migrations Alembic avant de lancer le backend.
+
+Une autre tâche APScheduler s'exécute au démarrage puis toutes les cinq minutes.
+Elle passe les visites toujours en attente à `NON_EFFECTUEE` lorsque la date
+est passée ou lorsque l'heure de fin du créneau est atteinte.

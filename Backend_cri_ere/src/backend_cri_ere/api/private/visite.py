@@ -1,11 +1,13 @@
+import datetime
 import logging
 from datetime import date
 from typing import Any
+from zoneinfo import ZoneInfo
 from pydantic import BaseModel, Field, field_validator
 
 from backend_cri_ere.crud.database import db_session
 from backend_cri_ere.crud.repo import Repository
-from backend_cri_ere.models.adminModel import  Administrateur
+from backend_cri_ere.models.adminModel import Administrateur
 from backend_cri_ere.models.courseModel import Parcours
 from backend_cri_ere.models.guideModel import Guide
 from backend_cri_ere.models.timeSlotModel import CreneauHoraire
@@ -18,6 +20,7 @@ from backend_cri_ere.models.visitModel import (
 )
 from backend_cri_ere.models.visitorModel import Visiteur
 from backend_cri_ere.services.auth import get_current_user
+from backend_cri_ere.services.visit_status import is_visit_overdue
 from backend_cri_ere.utils.decode_query import _decode_query_model
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import and_, or_
@@ -28,6 +31,7 @@ from sqlmodel import func, select
 router = APIRouter(prefix="/api/visites", tags=["visites"])
 crudOperator = Repository(Visite)
 logger = logging.getLogger(__name__)
+TIMEZONE = ZoneInfo("Africa/Douala")
 
 
 class VisitEmailRequest(BaseModel):
@@ -80,6 +84,7 @@ class PrivateVisitCreationInput(BaseModel):
     visiteur: PrivateVisitorInput
     visite: PrivateVisitInput
 
+
 """dictionnaire de colonnes autorisées pour aplliquer les filtres et les tri"""
 VISIT_FIELDS = {
     "id_visite": Visite.id_visite,
@@ -93,8 +98,9 @@ VISIT_FIELDS = {
 }
 
 
-
 """recuprération des visites filtrées, trée et paginéés"""
+
+
 @router.get("/")
 def get_visites(
     page: int = Query(0, ge=0),
@@ -106,7 +112,7 @@ def get_visites(
     sort_model = _decode_query_model(sort, [])
     filter_model = _decode_query_model(filter, {"items": []})
     filters = filter_model.get("items", [])
-    predicates = [] #  accumule les conditions SQL
+    predicates = []  #  accumule les conditions SQL
 
     for item in filters:
         field = item.get("field")
@@ -156,11 +162,7 @@ def get_visites(
         statement = select(Visite)
         if predicates:
             logic = filter_model.get("logicOperator", "and")
-            condition = (
-                or_(*predicates)
-                if logic == "or"
-                else and_(*predicates)
-            )
+            condition = or_(*predicates) if logic == "or" else and_(*predicates)
             count_statement = count_statement.where(condition)
             statement = statement.where(condition)
         total_count = session.exec(count_statement).one()
@@ -172,15 +174,16 @@ def get_visites(
         visites = session.exec(statement).all()
 
         payload = {
-            "items": [
-                VisitePublic.model_validate(visite) for visite in visites
-            ],
+            "items": [VisitePublic.model_validate(visite) for visite in visites],
             "itemCount": total_count,
         }
     print(payload)
     return payload
 
+
 """récupération d'une visite par son identifiant"""
+
+
 @router.get("/{id_visite}")
 def get_visite(
     id_visite: int,
@@ -195,7 +198,10 @@ def get_visite(
             )
         return visite.model_dump()
 
+
 """ Ajout d'une nouvelle visite"""
+
+
 @router.post("/new", status_code=status.HTTP_201_CREATED)
 def addvisit(
     creation: PrivateVisitCreationInput,
@@ -285,6 +291,7 @@ def addvisit(
             detail="Ces coordonnées sont déjà associées à un autre visiteur.",
         ) from error
 
+
 """ Mise à jour d'une visite existante """
 @router.patch("/edit/{id_visite}")
 def updatevisit(
@@ -292,15 +299,88 @@ def updatevisit(
     visit: VisteUpdate,
     user: Administrateur = Depends(get_current_user),
 ) -> dict[str, Any]:
+
     with db_session() as session:
         db_visit = crudOperator.get(session, id_visite)
+
         if db_visit is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Identifiant de visite invalide",
             )
+        # Vérifie que les références aux autres modèles sont valides
+        reference_models = (
+            ("id_creneau", CreneauHoraire, "créneau"),
+            ("id_parcours", Parcours, "parcours"),
+            ("id_guide", Guide, "guide"),
+        )
+        for field_name, model, label in reference_models:
+            if field_name not in visit.model_fields_set:
+                continue
+            reference_id = getattr(visit, field_name)
+            if reference_id is None:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=f"L'identifiant du {label} est obligatoire.",
+                )
+            if session.get(model, reference_id) is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"Identifiant de {label} invalide",
+                )
+
+        # Refuse les changements de planification d'une visite déjà effectuée.
+        planning_changed = (
+            visit.date_visite is not None
+            and visit.date_visite != db_visit.date_visite
+        ) or (
+            visit.id_creneau is not None
+            and visit.id_creneau != db_visit.id_creneau
+        ) or (
+            visit.id_parcours is not None
+            and visit.id_parcours != db_visit.id_parcours
+        ) or (
+            visit.id_guide is not None
+            and visit.id_guide != db_visit.id_guide
+        )
+        if planning_changed and db_visit.statut == StatutVisite.EFFECTUEE:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=(
+                    "Impossible de modifier la date, le créneau, le parcours ou "
+                    "le guide d'une visite qui a déjà été effectuée."
+                ),
+            )
+        # Réactive une visite manquée seulement si son nouveau créneau est à venir.
+        if planning_changed and db_visit.statut == StatutVisite.NON_EFFECTUEE:
+            new_date = (
+                visit.date_visite
+                if visit.date_visite is not None
+                else db_visit.date_visite
+            )
+            new_slot_id = (
+                visit.id_creneau
+                if visit.id_creneau is not None
+                else db_visit.id_creneau
+            )
+            new_slot = session.get(CreneauHoraire, new_slot_id)
+            if new_slot is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Identifiant de créneau invalide",
+                )
+
+            now = datetime.datetime.now(TIMEZONE)
+            if new_date > now.date() or (
+                new_date == now.date()
+                and new_slot.heure_fin > now.time().replace(tzinfo=None)
+            ):
+                db_visit.statut = StatutVisite.EN_ATTENTE
+
         updated_visit = crudOperator.update(session, db_visit, visit)
         return updated_visit.model_dump()
+
+
 
 """ Suppression d'une visite existante """
 @router.delete("/delete/{id_visite}")
@@ -319,6 +399,8 @@ def deletevisit(
 
 
 """ Mise à jour du statut d'une visite existante """
+
+
 @router.patch("/{id}/status")
 def update_visit_status(
     id: int,
@@ -332,7 +414,14 @@ def update_visit_status(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Identifiant de visite invalide",
             )
+        if status_update.status == StatutVisite.EN_ATTENTE and is_visit_overdue(
+            visite.date_visite,
+            visite.creneau.heure_fin,
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Impossible de mettre à jour le statut d'une visite passée vers 'En attente'.",
+            )
         visite.statut = status_update.status
         session.flush()
         return visite.model_dump()
-

@@ -291,4 +291,3 @@ def send_visit_email(
     return VisitEmailResponse(message="Le courriel a été envoyé et historisé.")
 
 
-# TODO: Ajouteter un rappel email auto pour la visite

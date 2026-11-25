@@ -1,7 +1,16 @@
+from contextlib import asynccontextmanager
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
 from .core.config import settings
+from backend_cri_ere.services.visit_reminders import send_daily_visit_reminders
+from backend_cri_ere.services.visit_status import mark_overdue_visits
 from backend_cri_ere.api.private.visite import router as visite_router
 from backend_cri_ere.api.private.parcours import router as parcours_router
 from backend_cri_ere.api.private.guides import router as guides_router
@@ -14,7 +23,37 @@ from backend_cri_ere.api.public.reservation import router as reservation_router
 import backend_cri_ere.services.firebase
 import backend_cri_ere.models
 
-app = FastAPI(title=settings.PROJECT_NAME)
+REMINDER_TIMEZONE = ZoneInfo("Africa/Douala")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    scheduler = AsyncIOScheduler(timezone=REMINDER_TIMEZONE)
+    startup_time = datetime.now(REMINDER_TIMEZONE)
+    scheduler.add_job(
+        send_daily_visit_reminders,
+        CronTrigger(hour=9, minute=40, timezone=REMINDER_TIMEZONE),
+        id="visit_reminders",
+        next_run_time=startup_time,
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.add_job(
+        mark_overdue_visits,
+        IntervalTrigger(minutes=5, timezone=REMINDER_TIMEZONE),
+        id="overdue_visit_status",
+        next_run_time=startup_time,
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.start()
+    try:
+        yield
+    finally:
+        scheduler.shutdown(wait=False)
+
+
+app = FastAPI(title=settings.PROJECT_NAME, lifespan=lifespan)
 
 app.include_router(
     visite_router,
