@@ -1,5 +1,7 @@
 import type {
   FormOptions,
+  ManagedVisit,
+  ManagedVisitUpdate,
   ReservationFormData,
   ReservationResult,
   VisitorLookupResult,
@@ -7,7 +9,7 @@ import type {
 } from "../types/DomainTypes";
 
 const configuredApiUrl =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+  import.meta.env.VITE_API_BASE_URL || "/api";
 const API_BASE_URL = configuredApiUrl.replace(/\/+$/, "");
 const API_PREFIX = API_BASE_URL.endsWith("/api")
   ? API_BASE_URL
@@ -87,6 +89,85 @@ export const createVisitReservation = async (
     );
   }
   return (await response.json()) as ReservationResult;
+};
+
+export const getManagedVisit = async (token: string): Promise<ManagedVisit> => {
+  const response = await fetch(
+    `${API_PREFIX}/reservation/management`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  if (!response.ok) {
+    throw new Error(
+      await getErrorMessage(response, "Impossible de charger cette visite."),
+    );
+  }
+  return (await response.json()) as ManagedVisit;
+};
+
+export const updateManagedVisit = async (
+  token: string,
+  update: ManagedVisitUpdate,
+): Promise<ManagedVisit> => {
+  const response = await fetch(
+    `${API_PREFIX}/reservation/management`,
+    {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(update),
+    },
+  );
+  if (!response.ok) {
+    throw new Error(
+      await getErrorMessage(response, "Impossible de modifier cette visite."),
+    );
+  }
+  return (await response.json()) as ManagedVisit;
+};
+
+export const cancelManagedVisit = async (token: string): Promise<void> => {
+  const response = await fetch(
+    `${API_PREFIX}/reservation/management`,
+    { method: "DELETE", headers: { Authorization: `Bearer ${token}` } },
+  );
+  if (!response.ok) {
+    throw new Error(
+      await getErrorMessage(response, "Impossible d’annuler cette visite."),
+    );
+  }
+};
+
+export const uploadManagedVisitorPhoto = async (
+  token: string,
+  photo: File,
+): Promise<string> => {
+  const formData = new FormData();
+  formData.append("photo", photo);
+  const response = await fetch(
+    `${API_PREFIX}/reservation/management/photo`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    },
+  );
+  if (!response.ok) {
+    throw new Error(
+      await getErrorMessage(response, "Impossible d’enregistrer la photo."),
+    );
+  }
+  const result: unknown = await response.json();
+  if (
+    typeof result !== "object" ||
+    result === null ||
+    !("photo" in result) ||
+    typeof result.photo !== "string"
+  ) {
+    throw new Error("La réponse du serveur ne contient pas l’URL de la photo.");
+  }
+  return result.photo;
 };
 
 export const checkVisitorByPhone = async (

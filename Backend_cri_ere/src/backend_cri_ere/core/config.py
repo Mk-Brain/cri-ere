@@ -13,16 +13,27 @@ class Settings(BaseSettings):
         "http://localhost:5173",
     ]
 
-    # 2. Paramètres individuels de la base de données
+    # Paramètres individuels de la base de données
     DB_HOST: str = "localhost"
     DB_PORT: int = 3306
     DB_USER: str = "root"
     DB_PASSWORD: str
     DB_NAME: str
-    GOOGLE_APPLICATION_CREDENTIALS: str 
+
+    GOOGLE_APPLICATION_CREDENTIALS: str
+
     RESEND_API_KEY: str
 
-    # 3. Propriété calculée pour fabriquer l'URL de BDD SQLAlchemy dynamiquement
+    FRONTEND_BASE_URL: str = "http://192.168.10.150:5173"
+
+    # Paramètres de stockage
+    STORAGE_BUCKET_NAME: str
+    STORAGE_BUCKET_URL: str
+    STORAGE_ACCESS_KEY_ID: str
+    STORAGE_ACCESS_KEY: str
+    STORAGE_REGION: str
+
+    # Propriété calculée pour fabriquer l'URL de BDD SQLAlchemy dynamiquement
     @computed_field
     @property
     def SQLALCHEMY_DATABASE_URI(self) -> str:

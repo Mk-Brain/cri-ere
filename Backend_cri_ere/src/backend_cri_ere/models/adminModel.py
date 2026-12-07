@@ -1,34 +1,18 @@
-from sqlmodel import Relationship, SQLModel, Field
-
 from typing import TYPE_CHECKING
+
+from sqlmodel import Field, Relationship, SQLModel
 
 if TYPE_CHECKING:
     from backend_cri_ere.models.messageModel import VisitorMessage
 
 
-class AdminBase(SQLModel):
+class Administrateur(SQLModel, table=True):
+    __tablename__ = "administrateurs"
+
+    id_administrateur: str | None = Field(default=None, primary_key=True)
     nom: str
     prenom: str | None = None
     email: str = Field(unique=True, nullable=False)
-
-class AdminPublic(AdminBase):
-    id_administrateur : str
-
-class AdminCreate(AdminBase):
-    pass
-
-class Administrateur(AdminBase, table=True):
-    __tablename__: str = "administrateurs"
-
-    id_administrateur: str | None = Field(
-        default=None,
-        primary_key=True
-    )
-
-    nom: str
-    prenom: str | None = None
-    email: str = Field(unique=True, nullable=False)
-
 
     messages: list["VisitorMessage"] = Relationship(
         back_populates="administrateur"

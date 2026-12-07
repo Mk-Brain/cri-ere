@@ -43,7 +43,7 @@
 
 .form-progress {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.75rem;
   margin: 1.5rem 0 1rem;
   padding: 0;
@@ -123,10 +123,38 @@
   color: #eef6ef;
 }
 
+.reservation-form .visitor-type-option {
+  flex-direction: row;
+  align-items: center;
+  cursor: pointer;
+}
+
+.reservation-form .visitor-type-option input[type="radio"] {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  accent-color: #dfeee0;
+}
+
 .field-label {
   font-size: 0.9rem;
   font-weight: 600;
   letter-spacing: 0.04em;
+}
+
+.reservation-photo-field input[type="file"] {
+  border-radius: 0.85rem;
+  padding: 0.7rem;
+}
+
+.reservation-photo-name,
+.reservation-photo-error {
+  font-size: 0.82rem;
+}
+
+.reservation-photo-error {
+  color: #ffe1dc;
+  font-weight: 700;
 }
 
 .reservation-form input,
@@ -273,6 +301,7 @@
 
   .form-progress {
     gap: 0.4rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .form-progress li {

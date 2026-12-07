@@ -10,6 +10,7 @@ import {
   checkVisitorByPhone,
   createVisitReservation,
   getPublicOptions,
+  uploadManagedVisitorPhoto,
 } from "../services/reservation";
 import type {
   FormOptions,
@@ -50,15 +51,32 @@ export const Formulaire = () => {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [reservation, setReservation] = useState<ReservationResult | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [isPhotoUploading, setIsPhotoUploading] = useState(false);
   const [reservationDate, setReservationDate] = useState("");
   const debouncedReservationDate = useDebounce(reservationDate);
   const [phoneLookup, setPhoneLookup] = useState("");
   const debouncedPhoneLookup = useDebounce(phoneLookup);
+  const phoneLookupRef = useRef("");
+  const [visitorType, setVisitorType] = useState<"new" | "returning" | "">("");
+  const [matchedVisitor, setMatchedVisitor] = useState<{
+    nom: string;
+    prenom: string | null;
+    email: string;
+  } | null>(null);
+  const [visitorLookupStatus, setVisitorLookupStatus] = useState<
+    "idle" | "checking" | "found" | "not-found" | "error"
+  >("idle");
+  const [visitorLookupError, setVisitorLookupError] = useState<string | null>(
+    null,
+  );
   const telephoneInputRef = useRef<HTMLInputElement>(null);
   const [emailValue, setEmailValue] = useState("");
   const [nomValue, setNomValue] = useState("");
   const [prenomValue, setPrenomValue] = useState("");
   const [currentStep, setCurrentStep] = useState(1);
+  const choiceStepRef = useRef<HTMLFieldSetElement>(null);
   const contactStepRef = useRef<HTMLFieldSetElement>(null);
   const dateStepRef = useRef<HTMLFieldSetElement>(null);
 
@@ -102,6 +120,8 @@ export const Formulaire = () => {
   useEffect(() => {
     const phone = debouncedPhoneLookup.trim();
     if (phone.length < 6) {
+      setMatchedVisitor(null);
+      setVisitorLookupStatus("idle");
       if (!editedVisitorFieldsRef.current.email) setEmailValue("");
       if (!editedVisitorFieldsRef.current.nom) setNomValue("");
       if (!editedVisitorFieldsRef.current.prenom) setPrenomValue("");
@@ -112,12 +132,17 @@ export const Formulaire = () => {
     checkVisitorByPhone(phone)
       .then((visitor) => {
         if (!isCurrent) return;
+        if (phoneLookupRef.current.trim() !== phone) return;
         if (!visitor) {
+          setMatchedVisitor(null);
+          setVisitorLookupStatus("not-found");
           if (!editedVisitorFieldsRef.current.email) setEmailValue("");
           if (!editedVisitorFieldsRef.current.nom) setNomValue("");
           if (!editedVisitorFieldsRef.current.prenom) setPrenomValue("");
           return;
         }
+        setMatchedVisitor(visitor);
+        setVisitorLookupStatus("found");
         if (!editedVisitorFieldsRef.current.email)
           setEmailValue(visitor.email);
         if (!editedVisitorFieldsRef.current.nom)
@@ -127,6 +152,13 @@ export const Formulaire = () => {
       })
       .catch((error: unknown) => {
         if (isCurrent) {
+          setMatchedVisitor(null);
+          setVisitorLookupStatus("error");
+          setVisitorLookupError(
+            error instanceof Error
+              ? error.message
+              : "Impossible de vérifier ce numéro.",
+          );
           console.error("Échec de la vérification du visiteur.", error);
         }
       });
@@ -143,14 +175,43 @@ export const Formulaire = () => {
     const formElement = event.currentTarget;
     setSubmitError(null);
     setReservation(null);
+    if (!visitorType) {
+      setSubmitError("Choisissez si c’est votre première visite.");
+      setCurrentStep(1);
+      return;
+    }
+    if (
+      visitorType === "returning" &&
+      (!matchedVisitor || visitorLookupStatus !== "found")
+    ) {
+      setSubmitError("Vérifiez votre numéro de téléphone avant de continuer.");
+      setCurrentStep(2);
+      return;
+    }
+    const existingVisitor =
+      visitorType === "returning" ? matchedVisitor : null;
+    if (visitorType === "returning" && !existingVisitor) {
+      setSubmitError("Vérifiez votre numéro de téléphone avant de continuer.");
+      setCurrentStep(2);
+      return;
+    }
     setIsSubmitting(true);
 
     const formData = new FormData(event.currentTarget);
     const reservationData: ReservationFormData = {
       visiteur: {
-        nom: String(formData.get("nom") ?? "").trim(),
-        prenom: String(formData.get("prenom") ?? "").trim() || undefined,
-        email: String(formData.get("email") ?? "").trim(),
+        nom:
+          existingVisitor
+            ? existingVisitor.nom
+            : String(formData.get("nom") ?? "").trim(),
+        prenom:
+          existingVisitor
+            ? existingVisitor.prenom ?? undefined
+            : String(formData.get("prenom") ?? "").trim() || undefined,
+        email:
+          existingVisitor
+            ? existingVisitor.email
+            : String(formData.get("email") ?? "").trim(),
         telephone: phoneLookup.trim(),
       },
       visite: {
@@ -165,14 +226,35 @@ export const Formulaire = () => {
     try {
       const result = await createVisitReservation(reservationData);
       setReservation(result);
+      if (photoFile && visitorType === "new") {
+        setIsPhotoUploading(true);
+        try {
+          await uploadManagedVisitorPhoto(result.management_token, photoFile);
+          setPhotoFile(null);
+          setPhotoError(null);
+        } catch (error) {
+          setPhotoError(
+            error instanceof Error
+              ? error.message
+              : "La réservation est créée, mais la photo n’a pas pu être envoyée.",
+          );
+        } finally {
+          setIsPhotoUploading(false);
+        }
+      }
       formElement.reset();
       setCurrentStep(1);
+      setVisitorType("");
       setReservationDate("");
       setOptions(null);
+      phoneLookupRef.current = "";
       setPhoneLookup("");
       setEmailValue("");
       setNomValue("");
       setPrenomValue("");
+      setMatchedVisitor(null);
+      setVisitorLookupStatus("idle");
+      setVisitorLookupError(null);
       editedVisitorFieldsRef.current = {
         email: false,
         nom: false,
@@ -189,6 +271,46 @@ export const Formulaire = () => {
     }
   };
 
+  const handlePhotoChange = (event: JSX.TargetedEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0] ?? null;
+    setPhotoError(null);
+    if (!file) {
+      setPhotoFile(null);
+      return;
+    }
+    if (!file.type.startsWith("image/")) {
+      setPhotoError("Choisissez un fichier image.");
+      event.currentTarget.value = "";
+      setPhotoFile(null);
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError("La photo doit peser 5 Mo maximum.");
+      event.currentTarget.value = "";
+      setPhotoFile(null);
+      return;
+    }
+    setPhotoFile(file);
+  };
+
+  const retryPhotoUpload = async () => {
+    if (!photoFile || !reservation) return;
+    setIsPhotoUploading(true);
+    setPhotoError(null);
+    try {
+      await uploadManagedVisitorPhoto(reservation.management_token, photoFile);
+      setPhotoFile(null);
+    } catch (error) {
+      setPhotoError(
+        error instanceof Error
+          ? error.message
+          : "La photo n’a pas pu être envoyée.",
+      );
+    } finally {
+      setIsPhotoUploading(false);
+    }
+  };
+
   const advanceStep = (
     fieldset: HTMLFieldSetElement | null,
     nextStep: number,
@@ -196,6 +318,25 @@ export const Formulaire = () => {
     if (fieldset?.reportValidity()) {
       setCurrentStep(nextStep);
     }
+  };
+
+  const advanceContactStep = () => {
+    if (!contactStepRef.current?.reportValidity()) return;
+    if (
+      visitorType === "returning" &&
+      (!matchedVisitor || visitorLookupStatus !== "found")
+    ) {
+      setSubmitError(
+        visitorLookupStatus === "error"
+          ? visitorLookupError
+          : visitorLookupStatus === "checking"
+            ? "Vérification du numéro en cours…"
+            : "Aucun visiteur trouvé avec ce numéro. Vérifiez-le ou choisissez « première visite ».",
+      );
+      return;
+    }
+    setSubmitError(null);
+    setCurrentStep(3);
   };
 
   const optionsUnavailable =
@@ -226,8 +367,12 @@ export const Formulaire = () => {
           </p>
 
           <ol className="form-progress" aria-label="Étapes du formulaire">
-            {["Vos coordonnées", "Date de visite", "Détails de la visite"].map(
-              (label, index) => {
+            {[
+              "Type de visite",
+              "Vos coordonnées",
+              "Date de visite",
+              "Détails de la visite",
+            ].map((label, index) => {
                 const step = index + 1;
                 return (
                   <li
@@ -239,8 +384,7 @@ export const Formulaire = () => {
                     <span>{label}</span>
                   </li>
                 );
-              },
-            )}
+              })}
           </ol>
 
           {optionsError && (
@@ -266,10 +410,34 @@ export const Formulaire = () => {
           )}
 
           {reservation && (
-            <p className="form-feedback form-feedback--success" role="status">
-              Votre demande a bien été enregistrée. Votre référence est le{" "}
-              <strong>#{reservation.id_visite}</strong>.
-            </p>
+            <div className="form-feedback form-feedback--success" role="status">
+              <p>
+                Votre demande a bien été enregistrée. Votre référence est le{" "}
+                <strong>#{reservation.id_visite}</strong>.
+                {" "}
+                <a
+                  href={`/visite?token=${encodeURIComponent(reservation.management_token)}`}
+                  className="reservation-management-link"
+                >
+                  Consulter et gérer ma visite
+                </a>
+              </p>
+              {photoError && (
+                <p className="form-feedback form-feedback--error" role="alert">
+                  {photoError}{" "}
+                  {photoFile && (
+                    <button
+                      type="button"
+                      className="retry-btn"
+                      onClick={retryPhotoUpload}
+                      disabled={isPhotoUploading}
+                    >
+                      {isPhotoUploading ? "Envoi…" : "Réessayer"}
+                    </button>
+                  )}
+                </p>
+              )}
+            </div>
           )}
 
           {submitError && (
@@ -279,12 +447,63 @@ export const Formulaire = () => {
           )}
 
           <fieldset
-            ref={contactStepRef}
+            ref={choiceStepRef}
             className="form-step"
             hidden={currentStep !== 1}
             disabled={isSubmitting}
           >
-            <legend>Vos coordonnées</legend>
+            <legend>Première visite ou visiteur déjà venu ?</legend>
+            <label className="field visitor-type-option">
+              <input
+                type="radio"
+                name="visitor_type"
+                value="new"
+                required
+                checked={visitorType === "new"}
+                onChange={() => {
+                  setVisitorType("new");
+                  setSubmitError(null);
+                }}
+              />
+              <span>Je visite le site pour la première fois</span>
+            </label>
+            <label className="field visitor-type-option">
+              <input
+                type="radio"
+                name="visitor_type"
+                value="returning"
+                required
+                checked={visitorType === "returning"}
+                onChange={() => {
+                  setVisitorType("returning");
+                  setPhotoFile(null);
+                  setPhotoError(null);
+                  setSubmitError(null);
+                }}
+              />
+              <span>J’ai déjà visité le site</span>
+            </label>
+            <button
+              type="button"
+              className="submit-btn"
+              onClick={() => advanceStep(choiceStepRef.current, 2)}
+              disabled={isSubmitting}
+            >
+              Continuer
+            </button>
+          </fieldset>
+
+          <fieldset
+            ref={contactStepRef}
+            className="form-step"
+            hidden={currentStep !== 2}
+            disabled={isSubmitting}
+          >
+            <legend>
+              {visitorType === "returning"
+                ? "Retrouver votre profil"
+                : "Vos coordonnées"}
+            </legend>
             <div className="form-row">
               <div className="field">
                 <label className="field-label" htmlFor="reservation-telephone">
@@ -296,7 +515,15 @@ export const Formulaire = () => {
                   enableSearch
                   countryCodeEditable={false}
                   value={phoneLookup}
-                  onChange={setPhoneLookup}
+                  onChange={(value) => {
+                    setPhoneLookup(value);
+                    phoneLookupRef.current = value;
+                    setVisitorLookupStatus(
+                      value.trim().length >= 6 ? "checking" : "idle",
+                    );
+                    setVisitorLookupError(null);
+                    setSubmitError(null);
+                  }}
                   inputProps={{
                     id: "reservation-telephone",
                     name: "telephone",
@@ -310,7 +537,7 @@ export const Formulaire = () => {
                   inputClass="reservation-phone-input-control"
                 />
               </div>
-              <label className="field">
+              {visitorType === "new" && <label className="field">
                 <span className="field-label">Adresse e-mail</span>
                 <input
                   type="email"
@@ -326,10 +553,9 @@ export const Formulaire = () => {
                     setEmailValue(input.value);
                   }}
                 />
-              </label>
-              
+              </label>}
             </div>
-            <div className="form-row">
+            {visitorType === "new" && <div className="form-row">
               <label className="field">
                 <span className="field-label">Nom</span>
                 <input
@@ -361,22 +587,72 @@ export const Formulaire = () => {
                   }}
                 />
               </label>
-            </div>
+            </div>}
+            {visitorType === "returning" && (
+              <p className="form-feedback" role="status">
+                {visitorLookupStatus === "checking" &&
+                  "Vérification du numéro…"}
+                {visitorLookupStatus === "found" && matchedVisitor && (
+                  <>
+                    Profil retrouvé :{" "}
+                    <strong>
+                      {matchedVisitor.prenom
+                        ? `${matchedVisitor.prenom} `
+                        : ""}
+                      {matchedVisitor.nom}
+                    </strong>
+                  </>
+                )}
+                {visitorLookupStatus === "not-found" &&
+                  "Aucun profil trouvé avec ce numéro. Vérifiez le numéro ou choisissez « première visite »."}
+                {visitorLookupStatus === "error" &&
+                  (visitorLookupError ??
+                    "Impossible de vérifier ce numéro. Réessayez.")}
+              </p>
+            )}
+            {visitorType === "new" && <label className="field reservation-photo-field">
+              <span className="field-label">Photo de profil (facultatif, 5 Mo maximum)</span>
+              <input
+                type="file"
+                name="photo"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                onChange={handlePhotoChange}
+                aria-describedby={photoError ? "reservation-photo-error" : undefined}
+              />
+              {photoFile && (
+                <span className="reservation-photo-name">{photoFile.name}</span>
+              )}
+              {photoError && !reservation && (
+                <span id="reservation-photo-error" className="reservation-photo-error" role="alert">
+                  {photoError}
+                </span>
+              )}
+            </label>}
 
-            <button
-              type="button"
-              className="submit-btn"
-              onClick={() => advanceStep(contactStepRef.current, 2)}
-              disabled={isSubmitting}
-            >
-              Continuer
-            </button>
+            <div className="form-step-actions">
+              <button
+                type="button"
+                className="form-secondary-btn"
+                onClick={() => setCurrentStep(1)}
+                disabled={isSubmitting}
+              >
+                Précédent
+              </button>
+              <button
+                type="button"
+                className="submit-btn"
+                onClick={advanceContactStep}
+                disabled={isSubmitting}
+              >
+                Continuer
+              </button>
+            </div>
           </fieldset>
 
           <fieldset
             ref={dateStepRef}
             className="form-step"
-            hidden={currentStep !== 2}
+            hidden={currentStep !== 3}
             disabled={isSubmitting}
           >
             <legend>Date de visite</legend>
@@ -399,7 +675,7 @@ export const Formulaire = () => {
               <button
                 type="button"
                 className="form-secondary-btn"
-                onClick={() => setCurrentStep(1)}
+                onClick={() => setCurrentStep(2)}
                 disabled={isSubmitting}
               >
                 Précédent
@@ -407,7 +683,7 @@ export const Formulaire = () => {
               <button
                 type="button"
                 className="submit-btn"
-                onClick={() => advanceStep(dateStepRef.current, 3)}
+                onClick={() => advanceStep(dateStepRef.current, 4)}
                 disabled={isSubmitting}
               >
                 Continuer
@@ -417,7 +693,7 @@ export const Formulaire = () => {
 
           <fieldset
             className="form-step"
-            hidden={currentStep !== 3}
+            hidden={currentStep !== 4}
             disabled={isSubmitting}
           >
             <legend>Détails de la visite</legend>
@@ -510,7 +786,7 @@ export const Formulaire = () => {
               <button
                 type="button"
                 className="form-secondary-btn"
-                onClick={() => setCurrentStep(2)}
+                onClick={() => setCurrentStep(3)}
                 disabled={isSubmitting}
               >
                 Précédent

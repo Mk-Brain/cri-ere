@@ -527,6 +527,49 @@ export default function RecordDetailPage({
                 </Stack>
               </CardContent>
             </Card>
+          ) : entity === "visiteur" ? (
+            <Card variant="outlined">
+              <CardContent>
+                <Stack direction="row" spacing={2} sx={{ alignItems: "center", mb: 3 }}>
+                  <Avatar
+                    src={typeof record.photo === "string" ? record.photo : undefined}
+                    alt={`Photo de ${getVisitorName(record)}`}
+                    sx={{ width: 88, height: 88 }}
+                  >
+                    {getVisitorName(record).slice(0, 1).toUpperCase()}
+                  </Avatar>
+                  <Box>
+                    <Typography variant="h6">{getVisitorName(record)}</Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      Photo du visiteur
+                    </Typography>
+                  </Box>
+                </Stack>
+                <Grid container spacing={2}>
+                  {Object.entries(record)
+                    .filter(([key]) => key !== "photo")
+                    .map(([key, value]) => (
+                      <Grid key={key} size={{ xs: 12, sm: 6 }}>
+                        <Typography variant="subtitle2" color="text.secondary">
+                          {displayLabel(key)}
+                        </Typography>
+                        <Typography
+                          component={typeof value === "object" ? "pre" : "div"}
+                          sx={{
+                            m: 0,
+                            whiteSpace: "pre-wrap",
+                            overflowWrap: "anywhere",
+                            fontFamily:
+                              typeof value === "object" ? "monospace" : "inherit",
+                          }}
+                        >
+                          {formatDetailValue(value)}
+                        </Typography>
+                      </Grid>
+                    ))}
+                </Grid>
+              </CardContent>
+            </Card>
           ) : (
             <Card variant="outlined">
               <CardContent>

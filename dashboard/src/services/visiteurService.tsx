@@ -73,6 +73,15 @@ export function updateOne(
   });
 }
 
+export function uploadPhoto(id: number, photo: File): Promise<{ photo: string }> {
+  const formData = new FormData();
+  formData.append("photo", photo);
+  return APIClient.request<{ photo: string }>(`/visiteurs/${id}/photo`, {
+    method: "POST",
+    body: formData,
+  });
+}
+
 export async function deleteOne(id: number): Promise<void> {
   await APIClient.request<void>(`/visiteurs/${id}`, { method: "DELETE" });
 }

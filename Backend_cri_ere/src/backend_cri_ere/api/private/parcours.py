@@ -4,12 +4,8 @@ from typing import Any
 from backend_cri_ere.crud.database import db_session
 from backend_cri_ere.crud.repo import Repository
 from backend_cri_ere.models.adminModel import Administrateur
-from backend_cri_ere.models.courseModel import (
-    Parcours,
-    ParcoursCreate,
-    ParcoursPublic,
-    ParcoursUpdate,
-)
+from backend_cri_ere.models.courseModel import Parcours
+from backend_cri_ere.schemas.course import ParcoursCreate, ParcoursPublic, ParcoursUpdate
 from backend_cri_ere.services.auth import get_current_user
 from backend_cri_ere.utils.decode_query import _decode_query_model
 from fastapi import APIRouter, Depends, HTTPException, Query, status

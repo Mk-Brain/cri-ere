@@ -1,43 +1,22 @@
-from sqlmodel import Relationship, SQLModel, Field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
+
+from sqlmodel import Field, Relationship, SQLModel
 
 if TYPE_CHECKING:
     from backend_cri_ere.models.messageModel import VisitorMessage
     from backend_cri_ere.models.visitModel import Visite
 
 
-class VisiteurBase(SQLModel):
-    nom: str
-    prenom: str | None = None
-    email: str = Field(unique=True)
-    telephone: str = Field(unique=True)
-
-
-class VisiteurPublic(VisiteurBase):
-    id_visiteur: int
-    visites: Any
-    messages: Any
-
-
-class VisiteurCreate(VisiteurBase):
-    pass
-
-
-class VisiteurUpdate(VisiteurBase):
-    pass
-
-
-class Visiteur(VisiteurBase, table=True):
-    __tablename__: str = "visiteurs"
+class Visiteur(SQLModel, table=True):
+    __tablename__ = "visiteurs"
 
     id_visiteur: int | None = Field(default=None, primary_key=True)
-
     nom: str
     prenom: str | None = None
     email: str = Field(unique=True)
     telephone: str = Field(unique=True)
+    photo: str | None = Field(default=None, max_length=2048)
 
-    # Relations
     visites: list["Visite"] = Relationship(
         back_populates="visiteur",
         sa_relationship_kwargs={
@@ -45,7 +24,6 @@ class Visiteur(VisiteurBase, table=True):
             "passive_deletes": True,
         },
     )
-
     messages: list["VisitorMessage"] = Relationship(
         back_populates="visiteur",
         sa_relationship_kwargs={

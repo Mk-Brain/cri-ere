@@ -40,6 +40,22 @@ Pour appliquer les migrations suivantes :
 uv run alembic upgrade head
 ```
 
+## Espace visiteur
+
+Chaque réservation crée un lien de gestion aléatoire envoyé par e-mail. Sa
+valeur n'est enregistrée en base que sous forme de hachage; les opérations de
+consultation, modification et annulation utilisent ce lien comme jeton Bearer.
+Configurer `FRONTEND_BASE_URL` avec l'adresse publique du site pour que les
+liens de confirmation redirigent vers le bon domaine. Appliquer les migrations
+Alembic avant de créer de nouvelles réservations.
+
+Les photos de profil sont limitées à 5 Mo et sont déposées dans le bucket
+S3-compatible défini par `STORAGE_BUCKET_NAME`, `STORAGE_BUCKET_URL`,
+`STORAGE_ACCESS_KEY_ID`, `STORAGE_ACCESS_KEY` et `STORAGE_REGION`. Le bucket
+doit autoriser la lecture publique des objets pour que l'URL de photo soit
+affichable sur le site; la clé d'accès du backend doit être limitée aux droits
+nécessaires pour déposer ces objets.
+
 ## Rappels de visite
 
 APScheduler vérifie les visites au démarrage puis tous les jours à 9 h 40

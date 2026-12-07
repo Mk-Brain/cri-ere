@@ -2,25 +2,32 @@ import logging
 from typing import Any
 from html import escape
 import json
-from backend_cri_ere.api.private.visite import VisitEmailRequest, VisitEmailResponse
+from backend_cri_ere.schemas.visit import VisitEmailRequest, VisitEmailResponse
 import resend
 from backend_cri_ere.core.config import settings
 from backend_cri_ere.models.visitorModel import Visiteur
 from resend.exceptions import ResendError
 from backend_cri_ere.crud.database import db_session
 from backend_cri_ere.crud.repo import Repository
-from backend_cri_ere.models.adminModel import AdminPublic, Administrateur
-from backend_cri_ere.models.visitorModel import (
-    Visiteur,
+from backend_cri_ere.models.adminModel import Administrateur
+from backend_cri_ere.models.messageModel import StatutMessage, VisitorMessage
+from backend_cri_ere.schemas.admin import AdminPublic
+from backend_cri_ere.schemas.visitor import (
     VisiteurCreate,
     VisiteurPublic,
     VisiteurUpdate,
+    VisitorLookupResponse,
 )
-from backend_cri_ere.models.messageModel import StatutMessage, VisitorMessage
 from backend_cri_ere.services.auth import get_current_user
+from backend_cri_ere.services.visitor_photo import (
+    MAX_VISITOR_PHOTO_SIZE,
+    UnsupportedVisitorPhotoError,
+    VisitorPhotoStorageError,
+    VisitorPhotoTooLargeError,
+    store_visitor_photo,
+)
 from backend_cri_ere.utils.decode_query import _decode_query_model
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy import and_, or_
 from sqlmodel import func, select
 
@@ -123,12 +130,6 @@ def get_visiteurs(
     return payload
 
 
-class VisitorLookupResponse(BaseModel):
-    nom: str
-    prenom: str | None = None
-    email: str
-
-
 @router.get("/check", response_model=VisitorLookupResponse)
 def get_visiteur_by_phone(
     phone: str,
@@ -206,6 +207,43 @@ def updatevisiteur(
             )
         updated_visiteur = crudOperator.update(session, db_visiteur, visiteur)
         return updated_visiteur.model_dump()
+
+
+@router.post("/{id_visiteur}/photo")
+def upload_visitor_photo(
+    id_visiteur: int,
+    photo: UploadFile = File(...),
+    user: Administrateur = Depends(get_current_user),
+) -> dict[str, str]:
+    content = photo.file.read(MAX_VISITOR_PHOTO_SIZE + 1)
+    with db_session() as session:
+        visiteur = session.get(Visiteur, id_visiteur)
+        if visiteur is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Identifiant de visiteur invalide",
+            )
+        try:
+            photo_url = store_visitor_photo(id_visiteur, content)
+        except VisitorPhotoTooLargeError as error:
+            raise HTTPException(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                detail=str(error),
+            ) from error
+        except UnsupportedVisitorPhotoError as error:
+            raise HTTPException(
+                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                detail=str(error),
+            ) from error
+        except VisitorPhotoStorageError as error:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=str(error),
+            ) from error
+
+        visiteur.photo = photo_url
+        session.flush()
+        return {"photo": photo_url}
 
 
 @router.delete("/{id_visiteur}")

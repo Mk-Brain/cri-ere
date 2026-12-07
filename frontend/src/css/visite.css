@@ -1,0 +1,500 @@
+.visit-portal {
+  min-height: 75vh;
+  padding-bottom: 4rem;
+  background:
+    radial-gradient(ellipse at 12% 10%, rgba(183, 210, 184, 0.38), transparent 30rem),
+    linear-gradient(180deg, #f5f1e8 0%, #fbfaf7 48%, #f5f1e8 100%);
+  color: #1d261f;
+}
+
+.visit-portal-hero {
+  padding: clamp(2.5rem, 7vw, 5rem) 1.25rem 3.75rem;
+  text-align: center;
+  color: #f5f1e8;
+  background:
+    linear-gradient(125deg, rgba(14, 43, 32, 0.96), rgba(31, 95, 62, 0.88)),
+    url("../assets/images/portail.jpg") center 48% / cover;
+}
+
+.visit-portal-hero h1 {
+  margin: 0.45rem 0 0.65rem;
+  font-size: clamp(2rem, 5vw, 3.25rem);
+}
+
+.visit-portal-hero > p:last-child {
+  max-width: 38rem;
+  margin: 0 auto;
+  color: rgba(245, 241, 232, 0.88);
+  line-height: 1.65;
+}
+
+.visit-eyebrow {
+  margin: 0;
+  color: #538266;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.visit-portal-hero .visit-eyebrow {
+  color: #c5dfc9;
+}
+
+.visit-portal-content {
+  width: min(1050px, calc(100% - 2rem));
+  margin: -1.6rem auto 0;
+  position: relative;
+}
+
+.visit-message {
+  margin: 0 0 1rem;
+  padding: 1rem 1.2rem;
+  border: 1px solid #d5e0d5;
+  border-radius: 0.9rem;
+  color: #234b36;
+  background: #f3fbf3;
+  box-shadow: 0 8px 24px rgba(20, 45, 32, 0.06);
+}
+
+.visit-message--error {
+  border-color: #efc7c0;
+  color: #762f24;
+  background: #fff3f0;
+}
+
+.visit-message--success {
+  border-color: #bbd5be;
+  color: #205536;
+  background: #eef8ef;
+}
+
+.visit-access-card,
+.visit-profile-card,
+.visit-details-card,
+.visit-ticket-card {
+  border: 1px solid rgba(22, 61, 45, 0.09);
+  border-radius: 1.35rem;
+  background: #fff;
+  box-shadow: 0 18px 48px rgba(20, 45, 32, 0.08);
+}
+
+.visit-access-card {
+  width: min(560px, 100%);
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: clamp(1.5rem, 5vw, 2.75rem);
+  text-align: center;
+}
+
+.visit-access-icon {
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: 0 auto 1rem;
+  place-items: center;
+  border-radius: 1.1rem;
+  color: #1f5f3e;
+  background: #e8f2e8;
+  font-size: 1.7rem;
+}
+
+.visit-access-card h2,
+.visit-details-card h2,
+.visit-ticket-card h2 {
+  margin: 0;
+  color: #163d2d;
+  font-family: Georgia, "Times New Roman", Times, serif;
+}
+
+.visit-access-card > p,
+.visit-ticket-card > p:not(.visit-eyebrow) {
+  color: #5e6a61;
+  line-height: 1.65;
+}
+
+.visit-access-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 1.5rem 0 1rem;
+  text-align: left;
+}
+
+.visit-access-form label,
+.visit-edit-form label {
+  color: #35473b;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.visit-access-form input,
+.visit-edit-form input,
+.visit-edit-form select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.9rem;
+  padding: 0.72rem 0.85rem;
+  border: 1px solid #d1dcd2;
+  border-radius: 0.7rem;
+  color: #1d261f;
+  background: #fff;
+  font: inherit;
+}
+
+.visit-access-form input:focus,
+.visit-edit-form input:focus,
+.visit-edit-form select:focus {
+  outline: 3px solid rgba(61, 125, 93, 0.2);
+  border-color: #3d7d5d;
+}
+
+.visit-primary-button,
+.visit-secondary-button,
+.visit-cancel-button {
+  display: inline-flex;
+  min-height: 2.85rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.7rem 1.15rem;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 750;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.visit-primary-button {
+  border: 1px solid #1f5f3e;
+  color: #fff;
+  background: #1f5f3e;
+  box-shadow: 0 8px 18px rgba(31, 95, 62, 0.18);
+}
+
+.visit-primary-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: #174b31;
+}
+
+.visit-secondary-button {
+  border: 1px solid #c8d7ca;
+  color: #1f5f3e;
+  background: #f6faf6;
+}
+
+.visit-secondary-button:hover:not(:disabled) {
+  background: #e8f2e8;
+}
+
+.visit-cancel-button {
+  margin-top: 1.5rem;
+  border: 1px solid #ecd0cb;
+  color: #8a3026;
+  background: #fff7f5;
+}
+
+.visit-cancel-button:hover:not(:disabled) {
+  background: #ffebe7;
+}
+
+.visit-primary-button:disabled,
+.visit-secondary-button:disabled,
+.visit-cancel-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.visit-button-link {
+  margin-top: 0.75rem;
+}
+
+.visit-text-link {
+  color: #1f5f3e;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.visit-profile-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  padding: 1.35rem clamp(1rem, 3vw, 2rem);
+}
+
+.visit-profile {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 1.15rem;
+}
+
+.visit-photo-frame {
+  display: grid;
+  flex: 0 0 5rem;
+  width: 5rem;
+  height: 5rem;
+  overflow: hidden;
+  place-items: center;
+  border: 3px solid #e4eee4;
+  border-radius: 50%;
+  color: #1f5f3e;
+  background: #edf5ed;
+  font-family: Georgia, "Times New Roman", Times, serif;
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.visit-photo-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.visit-profile-info h2 {
+  margin: 0.15rem 0 0.45rem;
+  color: #163d2d;
+  font-family: Georgia, "Times New Roman", Times, serif;
+  font-size: 1.45rem;
+}
+
+.visit-photo-control {
+  display: inline-block;
+  color: #1f5f3e;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.visit-photo-control input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.visit-profile-info small,
+.visit-ticket-card small {
+  display: block;
+  margin-top: 0.35rem;
+  color: #7a857c;
+  font-size: 0.76rem;
+}
+
+.visit-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 999px;
+  color: #28603d;
+  background: #eaf5e9;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.visit-status--effectuee {
+  color: #315a73;
+  background: #eaf3f8;
+}
+
+.visit-status--non_effectuee {
+  color: #8a4b20;
+  background: #fff3df;
+}
+
+.visit-detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: start;
+  gap: 1rem;
+}
+
+.visit-details-card,
+.visit-ticket-card {
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.visit-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #edf0eb;
+}
+
+.visit-card-heading h2 {
+  margin-top: 0.3rem;
+  font-size: 1.55rem;
+}
+
+.visit-details-list {
+  margin: 0;
+}
+
+.visit-details-list > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid #f0f2ee;
+}
+
+.visit-details-list dt {
+  color: #6b776e;
+  font-size: 0.9rem;
+}
+
+.visit-details-list dd {
+  margin: 0;
+  color: #243a2c;
+  font-weight: 700;
+  text-align: right;
+}
+
+.visit-ticket-card {
+  text-align: center;
+}
+
+.visit-ticket-card h2 {
+  margin-top: 0.35rem;
+  font-size: 1.35rem;
+}
+
+.visit-ticket-card > p:not(.visit-eyebrow) {
+  margin: 0.6rem 0 1rem;
+  font-size: 0.88rem;
+}
+
+.visit-qr-frame {
+  display: grid;
+  width: min(220px, 100%);
+  min-height: 220px;
+  margin: 0 auto 1rem;
+  place-items: center;
+  border: 1px solid #edf0eb;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.visit-qr-frame img {
+  width: 100%;
+  height: auto;
+  padding: 0.35rem;
+  box-sizing: border-box;
+}
+
+.visit-qr-loading {
+  color: #7a857c;
+  font-size: 0.8rem;
+}
+
+.visit-ticket-card > strong {
+  display: block;
+  color: #163d2d;
+}
+
+.visit-edit-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  padding-top: 1rem;
+}
+
+.visit-edit-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.visit-edit-form > .visit-inline-error,
+.visit-edit-actions {
+  grid-column: 1 / -1;
+}
+
+.visit-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.visit-inline-error {
+  color: #8a3026;
+  font-size: 0.84rem;
+}
+
+@media (max-width: 760px) {
+  .visit-detail-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .visit-ticket-card {
+    grid-row: 1;
+  }
+
+  .visit-qr-frame {
+    min-height: 190px;
+  }
+}
+
+@media (max-width: 540px) {
+  .visit-portal-content {
+    width: min(100% - 1.25rem, 1050px);
+  }
+
+  .visit-profile-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .visit-profile {
+    gap: 0.8rem;
+  }
+
+  .visit-photo-frame {
+    flex-basis: 4rem;
+    width: 4rem;
+    height: 4rem;
+  }
+
+  .visit-status {
+    margin-left: 4.8rem;
+  }
+
+  .visit-details-list > div {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .visit-details-list dd {
+    text-align: left;
+  }
+
+  .visit-edit-form {
+    grid-template-columns: 1fr;
+  }
+
+  .visit-edit-form > .visit-inline-error,
+  .visit-edit-actions {
+    grid-column: auto;
+  }
+
+  .visit-edit-actions > button {
+    flex: 1;
+  }
+}

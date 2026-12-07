@@ -3,6 +3,7 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
 import SendIcon from "@mui/icons-material/Send";
 import AddIcon from "@mui/icons-material/Add";
+import Avatar from "@mui/material/Avatar";
 import { type Visiteur } from "../../types/DomainTypes";
 import { deleteOne, getMany } from "../../services/visiteurService";
 import ReferenceList from "../../components/ReferenceList";
@@ -17,6 +18,22 @@ function createColumns(
 ): GridColDef[] {
   return [
     { field: "id_visiteur", headerName: "ID", width: 80 },
+    {
+      field: "photo",
+      headerName: "Photo",
+      width: 90,
+      sortable: false,
+      filterable: false,
+      renderCell: ({ row }) => (
+        <Avatar
+          src={row.photo ?? undefined}
+          alt={`Photo de ${row.prenom ? `${row.prenom} ` : ""}${row.nom}`}
+          sx={{ width: 36, height: 36 }}
+        >
+          {(row.prenom?.[0] ?? row.nom?.[0] ?? "?").toUpperCase()}
+        </Avatar>
+      ),
+    },
     { field: "nom", headerName: "Nom", width: 140 },
     { field: "prenom", headerName: "Prénom", width: 110 },
     { field: "email", headerName: "Email", minWidth: 200 },

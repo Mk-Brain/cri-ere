@@ -16,11 +16,15 @@ static async request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   const executeRequest = async (forceRefresh: boolean) => {
     const token = await user.getIdToken(forceRefresh);
+    const isFormData =
+      typeof FormData !== "undefined" && init.body instanceof FormData;
     return fetch(`${APIClient.API_BASE_URL}${path}`, {
       ...init,
       headers: {
         Accept: "application/json",
-        ...(init.body ? { "Content-Type": "application/json" } : {}),
+        ...(init.body && !isFormData
+          ? { "Content-Type": "application/json" }
+          : {}),
         ...init.headers,
         Authorization: `Bearer ${token}`,
       },

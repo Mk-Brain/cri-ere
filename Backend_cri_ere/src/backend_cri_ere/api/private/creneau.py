@@ -4,8 +4,8 @@ from typing import Any
 from backend_cri_ere.crud.database import db_session
 from backend_cri_ere.crud.repo import Repository
 from backend_cri_ere.models.adminModel import Administrateur
-from backend_cri_ere.models.timeSlotModel import (
-    CreneauHoraire,
+from backend_cri_ere.models.timeSlotModel import CreneauHoraire
+from backend_cri_ere.schemas.time_slot import (
     CreneauHoraireCreate,
     CreneauHorairePublic,
     CreneauHoraireUpdate,

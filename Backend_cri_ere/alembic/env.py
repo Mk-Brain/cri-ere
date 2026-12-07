@@ -10,7 +10,12 @@ from sqlmodel import SQLModel
 # Importer chaque module enregistre ses tables dans SQLModel.metadata.
 from backend_cri_ere.models import adminModel, courseModel, guideModel
 from backend_cri_ere.models import messageModel, timeSlotModel
-from backend_cri_ere.models import visitModel, visitReminderModel, visitorModel
+from backend_cri_ere.models import (
+    visitModel,
+    visitReminderModel,
+    visiteAccessModel,
+    visitorModel,
+)
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.SQLALCHEMY_DATABASE_URI)

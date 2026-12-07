@@ -11,6 +11,7 @@ export const SiteNav = () => {
     { href: "/", label: "Accueil" },
     { href: "/infos", label: "À propos" },
     { href: "/reservation", label: "Réservation" },
+    { href: "/visite", label: "Ma visite" },
     { href: "/contact", label: "Contact" },
   ];
 

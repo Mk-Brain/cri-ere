@@ -1,6 +1,8 @@
 import * as React from "react";
+import Autocomplete from "@mui/material/Autocomplete";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import Divider from "@mui/material/Divider";
 import FormControl from "@mui/material/FormControl";
@@ -9,6 +11,9 @@ import FormHelperText from "@mui/material/FormHelperText";
 import Grid from "@mui/material/Grid";
 import InputLabel from "@mui/material/InputLabel";
 import MenuItem from "@mui/material/MenuItem";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import Radio from "@mui/material/Radio";
+import RadioGroup from "@mui/material/RadioGroup";
 import Select, { type SelectChangeEvent } from "@mui/material/Select";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
@@ -23,8 +28,12 @@ import {
   createOne as createVisit,
   getAvailabilityOptions,
 } from "../../services/visitService";
-import { checkByPhone } from "../../services/visiteurService";
-import type { Visiteur } from "../../types/DomainTypes";
+import {
+  checkByPhone,
+  getAll as getVisitors,
+  uploadPhoto,
+} from "../../services/visiteurService";
+import type { Visite, Visiteur } from "../../types/DomainTypes";
 import type {
   FormFieldValue,
   OptionItem,
@@ -68,6 +77,22 @@ export default function NewVisitePage() {
     navigationState?.visitor?.id_visiteur != null
       ? navigationState.visitor
       : undefined;
+  const [visitorType, setVisitorType] = React.useState<"new" | "existing" | "">(
+    selectedVisitor ? "existing" : "",
+  );
+  const [visitorChoiceConfirmed, setVisitorChoiceConfirmed] =
+    React.useState(false);
+  const [existingVisitor, setExistingVisitor] = React.useState<
+    Visiteur | undefined
+  >(selectedVisitor);
+  const [visitorOptions, setVisitorOptions] = React.useState<Visiteur[]>([]);
+  const [visitorOptionsLoading, setVisitorOptionsLoading] =
+    React.useState(false);
+  const [visitorOptionsLoaded, setVisitorOptionsLoaded] =
+    React.useState(false);
+  const [visitorOptionsError, setVisitorOptionsError] = React.useState<
+    string | null
+  >(null);
   const [formState, setFormState] = React.useState(() =>
     getInitialFormState(selectedVisitor),
   );
@@ -80,6 +105,10 @@ export default function NewVisitePage() {
   }>({ date: "", parcours: [], creneaux: [], guides: [], error: null });
   const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [photoFile, setPhotoFile] = React.useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = React.useState<string | null>(null);
+  const [photoError, setPhotoError] = React.useState<string | null>(null);
+  const [createdVisit, setCreatedVisit] = React.useState<Visite | null>(null);
   const [phoneLookup, setPhoneLookup] = React.useState("");
   const [debouncedPhoneLookup, setDebouncedPhoneLookup] = React.useState("");
   const editedVisitorFieldsRef = React.useRef({
@@ -87,6 +116,32 @@ export default function NewVisitePage() {
     prenom: false,
     email: false,
   });
+
+  const loadVisitorOptions = React.useCallback(() => {
+    if (selectedVisitor || visitorOptionsLoaded || visitorOptionsLoading) return;
+    setVisitorOptionsLoading(true);
+    setVisitorOptionsError(null);
+    void getVisitors()
+      .then((visitors) => {
+        setVisitorOptions(visitors);
+        setVisitorOptionsLoaded(true);
+      })
+      .catch((error: unknown) => {
+        setVisitorOptionsError(
+          error instanceof Error
+            ? error.message
+            : "Impossible de charger les visiteurs.",
+        );
+      })
+      .finally(() => setVisitorOptionsLoading(false));
+  }, [selectedVisitor, visitorOptionsLoaded, visitorOptionsLoading]);
+
+  React.useEffect(
+    () => () => {
+      if (photoPreview) URL.revokeObjectURL(photoPreview);
+    },
+    [photoPreview],
+  );
 
   React.useEffect(() => {
     const date = formState.values.date_visite;
@@ -166,15 +221,15 @@ export default function NewVisitePage() {
   }, [formState.values.date_visite]);
 
   React.useEffect(() => {
-    if (selectedVisitor) return;
+    if (selectedVisitor || visitorType === "existing") return;
     const timeout = window.setTimeout(() => {
       setDebouncedPhoneLookup(phoneLookup.trim());
     }, 500);
     return () => window.clearTimeout(timeout);
-  }, [phoneLookup, selectedVisitor]);
+  }, [phoneLookup, selectedVisitor, visitorType]);
 
   React.useEffect(() => {
-    if (selectedVisitor) return;
+    if (selectedVisitor || visitorType === "existing") return;
     const phone = debouncedPhoneLookup;
     if (phone.length < 6) {
       setFormState((current) => ({
@@ -233,7 +288,7 @@ export default function NewVisitePage() {
     return () => {
       isCurrent = false;
     };
-  }, [debouncedPhoneLookup, selectedVisitor]);
+  }, [debouncedPhoneLookup, selectedVisitor, visitorType]);
 
   const availabilityDate = formState.values.date_visite?.isValid()
     ? formState.values.date_visite.format("YYYY-MM-DD")
@@ -275,8 +330,56 @@ export default function NewVisitePage() {
     setSubmitError(null);
     setPhoneLookup(selectedVisitor?.telephone ?? "");
     setDebouncedPhoneLookup("");
+    setPhotoFile(null);
+    setPhotoError(null);
+    setPhotoPreview(null);
+    setCreatedVisit(null);
+    setVisitorChoiceConfirmed(false);
     editedVisitorFieldsRef.current = { nom: false, prenom: false, email: false };
   }, [selectedVisitor]);
+
+  const handleVisitorTypeChange = (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    if (createdVisit) return;
+    const type = event.target.value as "new" | "existing";
+    setVisitorType(type);
+    setExistingVisitor(type === "existing" ? selectedVisitor : undefined);
+    setVisitorChoiceConfirmed(false);
+    setVisitorOptionsError(null);
+    setSubmitError(null);
+    if (type === "existing") loadVisitorOptions();
+    if (type === "new") {
+      setFormState(getInitialFormState());
+      setPhoneLookup("");
+      setDebouncedPhoneLookup("");
+      editedVisitorFieldsRef.current = {
+        nom: false,
+        prenom: false,
+        email: false,
+      };
+    }
+  };
+
+  const handlePhotoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    setPhotoError(null);
+    setPhotoFile(null);
+    setPhotoPreview(null);
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setPhotoError("Sélectionnez un fichier image.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError("La photo doit peser 5 Mo maximum.");
+      event.target.value = "";
+      return;
+    }
+    setPhotoFile(file);
+    setPhotoPreview(URL.createObjectURL(file));
+  };
 
   const handleSubmit = React.useCallback(
     async (event: React.FormEvent<HTMLFormElement>) => {
@@ -295,6 +398,8 @@ export default function NewVisitePage() {
         telephone,
       } = values;
       const errors: VisitFormState["errors"] = {};
+      const visitor =
+        visitorType === "existing" ? existingVisitor : undefined;
 
       if (!date_visite?.isValid()) errors.date_visite = "Date obligatoire.";
       if (typeof nombre_personnes !== "number" || nombre_personnes < 1) {
@@ -309,10 +414,16 @@ export default function NewVisitePage() {
       if (typeof id_guide !== "number") {
         errors.id_guide = "Sélectionne un guide.";
       }
-      if (!nom?.trim()) errors.nom = "Le nom est obligatoire.";
-      if (!email?.trim()) errors.email = "L’adresse email est obligatoire.";
-      if (!telephone?.trim()) {
-        errors.telephone = "Le téléphone est obligatoire.";
+      if (visitorType === "existing" && visitor?.id_visiteur == null) {
+        setSubmitError("Sélectionne un visiteur existant.");
+        return;
+      }
+      if (visitorType === "new") {
+        if (!nom?.trim()) errors.nom = "Le nom est obligatoire.";
+        if (!email?.trim()) errors.email = "L’adresse email est obligatoire.";
+        if (!telephone?.trim()) {
+          errors.telephone = "Le téléphone est obligatoire.";
+        }
       }
 
       if (Object.keys(errors).length > 0) {
@@ -326,45 +437,61 @@ export default function NewVisitePage() {
         typeof id_parcours !== "number" ||
         typeof id_creneau !== "number" ||
         typeof id_guide !== "number" ||
-        !nom ||
-        !email ||
-        !telephone
+        (visitorType !== "existing" && (!nom || !email || !telephone))
       ) {
         return;
       }
 
       setIsSubmitting(true);
+      let visit = createdVisit;
       try {
-        await createVisit({
-          visiteur: {
-            ...(selectedVisitor?.id_visiteur != null
-              ? { id_visiteur: selectedVisitor.id_visiteur }
-              : {}),
-            nom: nom.trim(),
-            prenom: prenom?.trim() || undefined,
-            email: email.trim(),
-            telephone: telephone.trim(),
-          },
-          visite: {
-            date_visite: date_visite.format("YYYY-MM-DD"),
-            nombre_personnes,
-            id_parcours,
-            id_creneau,
-            id_guide,
-          },
-        });
+        if (!visit) {
+          visit = await createVisit({
+            visiteur: {
+              ...(visitor?.id_visiteur != null
+                ? { id_visiteur: visitor.id_visiteur }
+                : {}),
+              nom: visitor?.nom ?? nom!.trim(),
+              prenom: visitor?.prenom ?? (prenom?.trim() || undefined),
+              email: visitor?.email ?? email!.trim(),
+              telephone: visitor?.telephone ?? telephone!.trim(),
+            },
+            visite: {
+              date_visite: date_visite.format("YYYY-MM-DD"),
+              nombre_personnes,
+              id_parcours,
+              id_creneau,
+              id_guide,
+            },
+          });
+          setCreatedVisit(visit);
+        }
+        if (photoFile && (visitorType === "new" || createdVisit)) {
+          await uploadPhoto(visit.id_visiteur, photoFile);
+        }
         navigate("/visites");
       } catch (error) {
-        setSubmitError(
+        const message =
           error instanceof Error
             ? error.message
-            : "Impossible de créer la visite.",
+            : "Impossible de créer la visite.";
+        setSubmitError(
+          visit
+            ? `La visite est créée, mais la photo n’a pas pu être envoyée : ${message}`
+            : message,
         );
       } finally {
         setIsSubmitting(false);
       }
     },
-    [formState, navigate, selectedVisitor],
+    [
+      createdVisit,
+      existingVisitor,
+      formState,
+      navigate,
+      photoFile,
+      visitorType,
+    ],
   );
 
   const handleTextChange = React.useCallback(
@@ -420,7 +547,9 @@ export default function NewVisitePage() {
       title="Créer une visite"
       parentTitle="Visites"
       backPath="/visites"
-      submitLabel="Enregistrer"
+      submitLabel={
+        createdVisit ? "Réessayer l’envoi de la photo" : "Enregistrer"
+      }
       onSubmit={handleSubmit}
       onReset={handleReset}
       error={submitError ?? optionsError}
@@ -428,28 +557,144 @@ export default function NewVisitePage() {
       submitDisabled={isLoadingOptions || !!optionsError}
       noValidate
     >
-      {isLoadingOptions ? (
+      {!visitorChoiceConfirmed ? (
+        <Box>
+          <Typography variant="h6" sx={{ mb: 1 }}>
+            Est-ce la première visite ?
+          </Typography>
+          <Typography color="text.secondary" sx={{ mb: 2 }}>
+            Choisissez un parcours pour afficher les champs adaptés.
+          </Typography>
+          <RadioGroup
+            value={visitorType}
+            onChange={handleVisitorTypeChange}
+            aria-disabled={!!createdVisit}
+          >
+            <FormControlLabel
+              value="new"
+              control={<Radio disabled={!!createdVisit} />}
+              label="Oui, c’est ma première visite"
+            />
+            <FormControlLabel
+              value="existing"
+              control={<Radio disabled={!!createdVisit} />}
+              label="Non, je suis déjà venu(e)"
+            />
+          </RadioGroup>
+          {visitorType === "existing" && (
+            <Box sx={{ mt: 2 }}>
+              {selectedVisitor ? (
+                <Alert severity="info">
+                  Visiteur sélectionné :{" "}
+                  <strong>
+                    {selectedVisitor.prenom
+                      ? `${selectedVisitor.prenom} `
+                      : ""}
+                    {selectedVisitor.nom}
+                  </strong>
+                </Alert>
+              ) : (
+                <>
+                  {visitorOptionsError && (
+                    <Alert severity="error" sx={{ mb: 2 }}>
+                      {visitorOptionsError}
+                      <Button
+                        size="small"
+                        onClick={loadVisitorOptions}
+                      >
+                        Réessayer
+                      </Button>
+                    </Alert>
+                  )}
+                  <Autocomplete
+                    options={visitorOptions}
+                    loading={visitorOptionsLoading}
+                    value={existingVisitor ?? null}
+                    getOptionLabel={(visitor) =>
+                      `${visitor.prenom ? `${visitor.prenom} ` : ""}${visitor.nom} — ${visitor.telephone}`
+                    }
+                    isOptionEqualToValue={(option, value) =>
+                      option.id_visiteur === value.id_visiteur
+                    }
+                    onChange={(_, visitor) =>
+                      setExistingVisitor(visitor ?? undefined)
+                    }
+                    renderInput={(params) => (
+                      <TextField
+                        {...params}
+                        label="Rechercher un visiteur"
+                        helperText={
+                          visitorOptionsLoading
+                            ? "Chargement des visiteurs…"
+                            : "Sélectionnez la fiche du visiteur."
+                        }
+                      />
+                    )}
+                  />
+                </>
+              )}
+            </Box>
+          )}
+          <Button
+            variant="contained"
+            sx={{ mt: 3 }}
+            disabled={
+              !visitorType ||
+              (visitorType === "existing" &&
+                existingVisitor?.id_visiteur == null) ||
+              visitorOptionsLoading ||
+              !!visitorOptionsError
+            }
+            onClick={() => setVisitorChoiceConfirmed(true)}
+          >
+            Continuer
+          </Button>
+        </Box>
+      ) : isLoadingOptions ? (
         <Box sx={{ display: "flex", justifyContent: "center", p: 5 }}>
           <CircularProgress />
         </Box>
       ) : (
         <FormGroup>
-          {selectedVisitor && (
+          {createdVisit && photoFile && (
+            <Alert severity="warning">
+              La visite est déjà créée. Réessayez l’envoi de la photo ; une
+              nouvelle visite ne sera pas créée.
+            </Alert>
+          )}
+          {visitorType === "existing" && existingVisitor && (
             <Alert severity="info">
               Cette visite sera créée pour{" "}
               <strong>
-                {selectedVisitor.prenom
-                  ? `${selectedVisitor.prenom} `
+                {existingVisitor.prenom
+                  ? `${existingVisitor.prenom} `
                   : ""}
-                {selectedVisitor.nom}
+                {existingVisitor.nom}
               </strong>
               .
+              <Button
+                size="small"
+                sx={{ ml: 1 }}
+                disabled={!!createdVisit}
+                onClick={() => setVisitorChoiceConfirmed(false)}
+              >
+                Changer
+              </Button>
             </Alert>
           )}
-          <Typography variant="h6" sx={{ mb: 1, color: "primary.main" }}>
-            Informations du visiteur
-          </Typography>
-          <Grid container spacing={2} sx={{ mb: 1 }}>
+          {visitorType === "new" && (
+            <>
+              <Button
+                sx={{ alignSelf: "flex-start", mb: 1 }}
+                disabled={!!createdVisit}
+                onClick={() => setVisitorChoiceConfirmed(false)}
+              >
+                Modifier le choix
+              </Button>
+              <Typography variant="h6" sx={{ mb: 1, color: "primary.main" }}>
+                Informations du nouveau visiteur
+              </Typography>
+              <Grid container spacing={2} sx={{ mb: 1 }}>
             <Grid size={{ xs: 12, sm: 6 }}>
               <PhoneField
                 value={values.telephone ?? ""}
@@ -504,9 +749,47 @@ export default function NewVisitePage() {
                 fullWidth
               />
             </Grid>
-            
-            
-          </Grid>
+                <Grid size={{ xs: 12 }}>
+                  <Box>
+                    <Button component="label" variant="outlined">
+                      Ajouter une photo (facultatif, 5 Mo maximum)
+                      <input
+                        hidden
+                        type="file"
+                        accept="image/jpeg,image/png,image/gif,image/webp"
+                        onChange={handlePhotoChange}
+                      />
+                    </Button>
+                    {photoFile && (
+                      <Typography variant="body2" sx={{ mt: 1 }}>
+                        {photoFile.name}
+                      </Typography>
+                    )}
+                    {photoPreview && (
+                      <Box
+                        component="img"
+                        src={photoPreview}
+                        alt="Aperçu de la photo du visiteur"
+                        sx={{
+                          display: "block",
+                          width: 96,
+                          height: 96,
+                          mt: 1,
+                          borderRadius: 2,
+                          objectFit: "cover",
+                        }}
+                      />
+                    )}
+                    {photoError && (
+                      <Alert severity="error" sx={{ mt: 1 }}>
+                        {photoError}
+                      </Alert>
+                    )}
+                  </Box>
+                </Grid>
+              </Grid>
+            </>
+          )}
 
           <Divider sx={{ my: 2 }} />
 

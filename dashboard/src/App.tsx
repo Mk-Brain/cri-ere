@@ -25,6 +25,7 @@ import EditVisiteurPage from "./components/edits/EditVisiteur";
 import EditVisitePage from "./components/edits/EditVisite";
 import RecordDetailPage from "./components/RecordDetailPage";
 import { AuthProvider } from "./context/AuthContext";
+import { ErrorPage } from "./pages/ErrorPage";
 
 function App() {
   return (
@@ -85,7 +86,7 @@ function App() {
                 />
               </Route>
               <Route path="/login" element={<Login />} />
-              <Route path="*" element={<Home />} />
+              <Route path="*" element={<ErrorPage />} />
             </Routes>
           </BrowserRouter>
         </AuthProvider>

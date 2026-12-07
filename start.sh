@@ -32,4 +32,11 @@ run_in_tab "🌐 Frontend"      "$ROOT_DIR/frontend"      "npm run dev"
 
 
 echo -e "____________Démarrage terminé____________\n"
+LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+if [ -n "$LAN_IP" ]; then
+    echo "📱 Depuis un téléphone sur le même réseau :"
+    echo "   Frontend : http://$LAN_IP:5173"
+    echo "   Dashboard : http://$LAN_IP:5174"
+    echo "   API / docs : http://$LAN_IP:8000/docs"
+fi
 echo "👉 Ctrl+PageUp / Ctrl+PageDown pour naviguer entre les onglets"

@@ -1,5 +1,6 @@
 from backend_cri_ere.crud.database import db_session
-from backend_cri_ere.models.adminModel import AdminPublic, Administrateur
+from backend_cri_ere.models.adminModel import Administrateur
+from backend_cri_ere.schemas.admin import AdminPublic
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from firebase_admin import auth

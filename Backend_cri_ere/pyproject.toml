@@ -10,11 +10,13 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.0",
     "apscheduler>=3.11.3",
+    "boto3>=1.44.19",
     "fastapi>=0.141.1",
     "firebase-admin>=7.7.0",
     "pydantic-settings>=2.15.0",
     "pydantic[email]>=2.13.5",
     "pymysql>=1.2.3",
+    "python-multipart>=0.0.34",
     "resend>=2.52.0",
     "sqlmodel>=0.0.42",
     "uvicorn>=0.53.0",
@@ -33,3 +35,7 @@ dev = [
 ]
 
 
+# pyproject.toml
+# [tool.uv]
+# http-proxy = "http://192.168.10.176:8080"
+# https-proxy = "http://192.168.10.176:8080"

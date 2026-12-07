@@ -1,77 +1,152 @@
 from datetime import date
+import hashlib
 from html import escape
+import secrets
 from typing import Any
+from urllib.parse import quote
 
-from backend_cri_ere.core.config import Settings
+from backend_cri_ere.core.config import Settings, settings
 from backend_cri_ere.crud.database import db_session
-from backend_cri_ere.crud.repo import Repository
 from backend_cri_ere.models.courseModel import Parcours
 from backend_cri_ere.models.guideModel import Guide
 from backend_cri_ere.models.timeSlotModel import CreneauHoraire
 from backend_cri_ere.models.visitModel import StatutVisite, Visite
+from backend_cri_ere.models.visiteAccessModel import VisiteAcces
 from backend_cri_ere.models.visitorModel import Visiteur
-from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import resend
 from sqlalchemy import or_, not_
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import select
-from pydantic import EmailStr, StringConstraints
-from typing import Annotated
+from sqlmodel import Session, select
+from backend_cri_ere.schemas.reservation import (
+    PublicReservationInput,
+    PublicVisitUpdate,
+)
+from backend_cri_ere.services.visitor_photo import (
+    MAX_VISITOR_PHOTO_SIZE,
+    UnsupportedVisitorPhotoError,
+    VisitorPhotoStorageError,
+    store_visitor_photo,
+)
 
 router = APIRouter(prefix="/api/reservation", tags=["reservation"])
+visitor_access_bearer = HTTPBearer(auto_error=False)
 
 core_setting = Settings()
 
 resend.api_key = core_setting.RESEND_API_KEY
-# Contraintes réutilisables : strip automatique + longueur
-RequiredText = Annotated[
-    str,
-    StringConstraints(strip_whitespace=True, min_length=1, max_length=255),
-]
 
-OptionalText = Annotated[
-    str | None,
-    StringConstraints(strip_whitespace=True, max_length=255),
-]
+def _token_digest(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-class PublicVisitorInput(BaseModel):
-    nom: RequiredText
-    prenom: OptionalText = None
-    email: EmailStr = Field(max_length=254)
-    telephone: RequiredText = Field(max_length=50)
-
-    @field_validator("email", mode="before")
-    @classmethod
-    def normalize_email(cls, value):
-        if isinstance(value, str):
-            return value.strip().lower()
-        return value
-
-    @field_validator("prenom", mode="after")
-    @classmethod
-    def empty_prenom_to_none(cls, value: str | None) -> str | None:
-        # StringConstraints(strip_whitespace=True) a déjà nettoyé ;
-        # une chaîne vide devient None.
-        return value or None
+def _management_token(
+    credentials: HTTPAuthorizationCredentials | None = Depends(visitor_access_bearer),
+) -> str:
+    if credentials is None or not 30 <= len(credentials.credentials) <= 128:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Un lien d’accès valide est nécessaire.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return credentials.credentials
 
 
-class PublicVisitInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+def _get_managed_visit(session: Session, token: str) -> Visite:
+    visit = session.exec(
+        select(Visite)
+        .join(VisiteAcces, VisiteAcces.id_visite == Visite.id_visite)
+        .where(VisiteAcces.token_hash == _token_digest(token))
+    ).first()
+    if visit is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Le lien de gestion est invalide ou a été révoqué.",
+        )
+    return visit
 
-    date_visite: date
-    nombre_personnes: int = Field(ge=1)
-    id_parcours: int
-    id_creneau: int
-    id_guide: int
+
+def _public_visit_data(visit: Visite) -> dict[str, Any]:
+    return {
+        "id_visite": visit.id_visite,
+        "date_visite": visit.date_visite,
+        "statut": visit.statut,
+        "nombre_personnes": visit.nombre_personnes,
+        "parcours": {
+            "id_parcours": visit.id_parcours,
+            "nom": visit.parcours.nom,
+        },
+        "creneau": {
+            "id_creneau": visit.id_creneau,
+            "heure_debut": visit.creneau.heure_debut,
+            "heure_fin": visit.creneau.heure_fin,
+        },
+        "guide": {
+            "id_guide": visit.id_guide,
+            "nom": visit.guide.nom,
+            "prenom": visit.guide.prenom,
+        },
+        "visiteur": {
+            "nom": visit.visiteur.nom,
+            "prenom": visit.visiteur.prenom,
+            "photo": visit.visiteur.photo,
+        },
+    }
 
 
-class PublicReservationInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+def _ensure_visit_is_manageable(visit: Visite) -> None:
+    if visit.statut != StatutVisite.EN_ATTENTE:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cette visite ne peut plus être modifiée ou annulée.",
+        )
 
-    visiteur: PublicVisitorInput
-    visite: PublicVisitInput
+
+def _validate_visit_schedule(
+    session: Session,
+    visit: Visite,
+    update: PublicVisitUpdate,
+) -> None:
+    schedule_date = update.date_visite or visit.date_visite
+    slot_id = update.id_creneau or visit.id_creneau
+    guide_id = update.id_guide or visit.id_guide
+    course_id = update.id_parcours or visit.id_parcours
+
+    if schedule_date < date.today():
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="La date de visite ne peut pas être dans le passé.",
+        )
+    if session.get(CreneauHoraire, slot_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Le créneau sélectionné est introuvable.",
+        )
+    if session.get(Guide, guide_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Le guide sélectionné est introuvable.",
+        )
+    if session.get(Parcours, course_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Le parcours sélectionné est introuvable.",
+        )
+
+    conflicts = session.exec(
+        select(Visite).where(
+            Visite.id_visite != visit.id_visite,
+            Visite.date_visite == schedule_date,
+            Visite.statut == StatutVisite.EN_ATTENTE,
+            or_(Visite.id_creneau == slot_id, Visite.id_guide == guide_id),
+        )
+    ).first()
+    if conflicts is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Le créneau ou le guide n’est plus disponible à cette date.",
+        )
 
 
 
@@ -209,6 +284,13 @@ def create_public_reservation(
             )
             session.add(visite)
             session.flush()
+            management_token = secrets.token_urlsafe(32)
+            session.add(
+                VisiteAcces(
+                    id_visite=visite.id_visite,
+                    token_hash=_token_digest(management_token),
+                )
+            )
 
             greeting_name = reservation.visiteur.prenom or reservation.visiteur.nom
             visitor_name = escape(greeting_name)
@@ -219,6 +301,10 @@ def create_public_reservation(
             visit_date = visite.date_visite.strftime("%d/%m/%Y")
             start_time = creneau.heure_debut.strftime("%H:%M")
             end_time = creneau.heure_fin.strftime("%H:%M")
+            management_url = (
+                f"{settings.FRONTEND_BASE_URL.rstrip('/')}/visite"
+                f"?token={quote(management_token, safe='')}"
+            )
             people_label = (
                 "personne" if visite.nombre_personnes == 1 else "personnes"
             )
@@ -230,6 +316,7 @@ def create_public_reservation(
                 f"Visite : {parcours.nom}\n"
                 f"Nombre de visiteurs : {visite.nombre_personnes} {people_label}\n"
                 f"Guide : {guide.prenom + ' ' if guide.prenom else ''}{guide.nom}\n\n"
+                f"Gérer votre visite : {management_url}\n\n"
                 "Nous vous remercions pour votre intérêt et vous souhaitons une "
                 "agréable visite.\n\n"
                 "L’équipe du CRI-ERE"
@@ -246,6 +333,8 @@ def create_public_reservation(
                 f"{visite.nombre_personnes} {people_label}</li>"
                 f"<li><strong>Guide :</strong> {guide_name}</li>"
                 "</ul>"
+                f'<p><a href="{escape(management_url, quote=True)}">'
+                "Consulter ou gérer votre visite</a></p>"
                 "<p>Nous vous remercions pour votre intérêt et vous souhaitons une "
                 "agréable visite.</p>"
                 "<p>L’équipe du CRI-ERE</p>"
@@ -272,6 +361,7 @@ def create_public_reservation(
                 "id_parcours": visite.id_parcours,
                 "id_creneau": visite.id_creneau,
                 "id_guide": visite.id_guide,
+                "management_token": management_token,
                 "visiteur": {
                     "id_visiteur": visiteur_id,
                     "nom": reservation.visiteur.nom,
@@ -287,5 +377,79 @@ def create_public_reservation(
         ) from error
 
 
+@router.get("/management")
+def get_managed_visit(
+    token: str = Depends(_management_token),
+) -> dict[str, Any]:
+    with db_session() as session:
+        visit = _get_managed_visit(session, token)
+        return _public_visit_data(visit)
 
-# TODO: ajouter un lien securisé pour permettre au visiteur de consulter, modifier ou annuler sa réservation
+
+@router.patch("/management")
+def update_managed_visit(
+    update: PublicVisitUpdate,
+    token: str = Depends(_management_token),
+) -> dict[str, Any]:
+    changes = update.model_dump(exclude_unset=True, exclude_none=True)
+    if not changes:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Aucune modification n’a été fournie.",
+        )
+    with db_session() as session:
+        visit = _get_managed_visit(session, token)
+        _ensure_visit_is_manageable(visit)
+        _validate_visit_schedule(session, visit, update)
+        for field, value in changes.items():
+            setattr(visit, field, value)
+        session.flush()
+        return _public_visit_data(visit)
+
+
+@router.delete("/management")
+def cancel_managed_visit(
+    token: str = Depends(_management_token),
+) -> dict[str, str]:
+    with db_session() as session:
+        visit = _get_managed_visit(session, token)
+        _ensure_visit_is_manageable(visit)
+        session.delete(visit)
+        return {"message": "Votre visite a été annulée."}
+
+
+@router.post("/management/photo")
+def upload_managed_visitor_photo(
+    photo: UploadFile = File(...),
+    token: str = Depends(_management_token),
+) -> dict[str, str]:
+    content = photo.file.read(MAX_VISITOR_PHOTO_SIZE + 1)
+    if len(content) > MAX_VISITOR_PHOTO_SIZE:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail="La photo doit peser 5 Mo maximum.",
+        )
+
+    with db_session() as session:
+        visit = _get_managed_visit(session, token)
+        visitor = visit.visiteur
+        if visitor.id_visiteur is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Le profil visiteur associé est invalide.",
+            )
+        try:
+            photo_url = store_visitor_photo(visitor.id_visiteur, content)
+        except UnsupportedVisitorPhotoError as error:
+            raise HTTPException(
+                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                detail=str(error),
+            ) from error
+        except VisitorPhotoStorageError as error:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=str(error),
+            ) from error
+        visitor.photo = photo_url
+        session.flush()
+        return {"photo": photo_url}

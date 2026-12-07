@@ -3,16 +3,16 @@ from typing import Any
 
 from backend_cri_ere.crud.database import db_session
 from backend_cri_ere.crud.repo import Repository
-from backend_cri_ere.models.adminModel import AdminPublic, Administrateur
+from backend_cri_ere.models.adminModel import Administrateur
 from backend_cri_ere.models.visitorModel import Visiteur
-from backend_cri_ere.models.messageModel import (
-    VisitorMessage,
+from backend_cri_ere.models.messageModel import VisitorMessage, StatutMessage
+from backend_cri_ere.schemas.admin import AdminPublic
+from backend_cri_ere.schemas.message import (
     VisitorMessageCreate,
     VisitorMessagePublic,
     VisitorMessageReplyCreate,
     VisitorMessageUpdate,
     VisitorMessageUpdateStatus,
-    StatutMessage,
 )
 from backend_cri_ere.services.auth import get_current_user
 from backend_cri_ere.utils.decode_query import _decode_query_model

@@ -35,6 +35,7 @@ export interface Visiteur {
   prenom?: string;
   email: string;
   telephone: string;
+  photo?: string | null;
   visites?: Visite[];
   messages?: VisitorMessage[];
 }

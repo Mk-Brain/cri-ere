@@ -3,86 +3,34 @@ import logging
 from datetime import date
 from typing import Any
 from zoneinfo import ZoneInfo
-from pydantic import BaseModel, Field, field_validator
-
 from backend_cri_ere.crud.database import db_session
 from backend_cri_ere.crud.repo import Repository
 from backend_cri_ere.models.adminModel import Administrateur
 from backend_cri_ere.models.courseModel import Parcours
 from backend_cri_ere.models.guideModel import Guide
 from backend_cri_ere.models.timeSlotModel import CreneauHoraire
-from backend_cri_ere.models.visitModel import (
-    StatutVisite,
-    Visite,
+from backend_cri_ere.models.visitModel import StatutVisite, Visite
+from backend_cri_ere.models.visitorModel import Visiteur
+from backend_cri_ere.schemas.visit import (
+    PrivateVisitCreationInput,
+    VisitEmailRequest,
+    VisitEmailResponse,
     VisitePublic,
     VisiteStatusUpdate,
     VisteUpdate,
 )
-from backend_cri_ere.models.visitorModel import Visiteur
 from backend_cri_ere.services.auth import get_current_user
 from backend_cri_ere.services.visit_status import is_visit_overdue
 from backend_cri_ere.utils.decode_query import _decode_query_model
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import and_, or_
 from sqlalchemy.exc import IntegrityError
-from pydantic import EmailStr
 from sqlmodel import func, select
 
 router = APIRouter(prefix="/api/visites", tags=["visites"])
 crudOperator = Repository(Visite)
 logger = logging.getLogger(__name__)
 TIMEZONE = ZoneInfo("Africa/Douala")
-
-
-class VisitEmailRequest(BaseModel):
-    sujet: str = Field(min_length=1, max_length=255)
-    contenu: str = Field(min_length=1, max_length=10000)
-
-    @field_validator("sujet", "contenu")
-    @classmethod
-    def strip_required_text(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise ValueError("Ce champ ne peut pas être vide.")
-        return value
-
-
-class VisitEmailResponse(BaseModel):
-    message: str
-
-
-class PrivateVisitorInput(BaseModel):
-    id_visiteur: int | None = Field(default=None, gt=0)
-    nom: str = Field(min_length=1, max_length=255)
-    prenom: str | None = Field(default=None, max_length=255)
-    email: EmailStr = Field(max_length=254)
-    telephone: str = Field(min_length=1, max_length=50)
-
-    @field_validator("nom", "telephone")
-    @classmethod
-    def strip_required_text(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise ValueError("Ce champ ne peut pas être vide.")
-        return value
-
-    @field_validator("prenom", mode="after")
-    @classmethod
-    def normalize_optional_text(cls, value: str | None) -> str | None:
-        return value.strip() or None if value is not None else None
-
-
-class PrivateVisitInput(BaseModel):
-    date_visite: date
-    nombre_personnes: int = Field(ge=1)
-    id_parcours: int
-    id_creneau: int
-    id_guide: int
-
-
-class PrivateVisitCreationInput(BaseModel):
-    visiteur: PrivateVisitorInput
-    visite: PrivateVisitInput
 
 
 """dictionnaire de colonnes autorisées pour aplliquer les filtres et les tri"""
@@ -99,8 +47,6 @@ VISIT_FIELDS = {
 
 
 """recuprération des visites filtrées, trée et paginéés"""
-
-
 @router.get("/")
 def get_visites(
     page: int = Query(0, ge=0),

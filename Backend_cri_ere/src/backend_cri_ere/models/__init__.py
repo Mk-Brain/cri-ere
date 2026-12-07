@@ -5,6 +5,7 @@ from .messageModel import VisitorMessage
 from .timeSlotModel import CreneauHoraire
 from .visitModel import Visite
 from .visitReminderModel import RappelVisite
+from .visiteAccessModel import VisiteAcces
 from .visitorModel import Visiteur
 
 __all__ = [
@@ -14,6 +15,7 @@ __all__ = [
     "Parcours",
     "RappelVisite",
     "Visite",
+    "VisiteAcces",
     "Visiteur",
     "VisitorMessage",
 ]
