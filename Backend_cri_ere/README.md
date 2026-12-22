@@ -1,69 +1,101 @@
-## Variables d'environnement
+# API CRI-ERE
 
-Le fichier `.env` est lu par deux composants differents :
+API REST du projet, construite avec FastAPI et SQLModel. Elle fournit les
+services utilisés par le site public et le tableau de bord, stocke les données
+dans MySQL et gère notamment les réservations, les visiteurs et les rappels.
 
-- FastAPI lit `PROJECT_NAME`, `BACKEND_CORS_ORIGINS` et les variables `DB_*`
-  necessaires a sa connexion SQLAlchemy.
-- Docker Compose lit aussi `DB_ROOT_PASSWORD` et `PMA_PORT`. Ces variables ne
-  sont pas utilisees par le code FastAPI.
+## Prérequis
 
-Le fichier `.env` reste local et n'est pas versionne. Utiliser `.env.example`
-comme modele pour creer un fichier `.env` sur une nouvelle machine.
+- Python 3.12 ou supérieur
+- [uv](https://docs.astral.sh/uv/)
+- Une instance MySQL, par exemple celle lancée avec le Docker Compose à la
+  racine du dépôt
+- Les identifiants de service Firebase Admin, Resend et du stockage S3-
+  compatible utilisés par l'application
 
-Quand l'application est lancee depuis la machine hote, `DB_HOST=localhost` et
-`DB_PORT` doit correspondre au port expose par Compose. Si le backend est ajoute
-dans Compose plus tard, il devra utiliser `DB_HOST=db` et le port interne
-`DB_PORT=3306`.
+## Configuration
 
-## Base de donnees
-
-La base MySQL est lancee dans Docker. Le fichier `.env` contient les parametres
-utilises par l'application et par Compose.
+Depuis la racine du dépôt, créez la configuration locale du backend :
 
 ```bash
-docker compose up -d db
+cp Backend_cri_ere/.env.example Backend_cri_ere/.env
 ```
 
-Cette commande cree uniquement la base MySQL vide et conserve ses donnees dans
-le volume `mysql_data`. Les tables sont gerees exclusivement par Alembic.
+Le fichier `.env` est chargé depuis ce dossier. Configurez-y :
 
-Pour creer la premiere migration apres modification des modeles :
+- `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` et `DB_NAME` pour MySQL.
+  Quand MySQL est lancé par Compose et que l'API tourne sur l'hôte, `DB_HOST`
+  est généralement `localhost` et `DB_PORT` doit correspondre au port publié
+  par Compose.
+- `BACKEND_CORS_ORIGINS`, une liste JSON exacte des origines autorisées pour
+  les interfaces Web. Ajoutez-y les domaines de production; aucune plage
+  d'adresses locales n'est autorisée implicitement.
+- `GOOGLE_APPLICATION_CREDENTIALS`, le chemin vers le fichier JSON de
+  credentials Firebase Admin.
+- `RESEND_API_KEY`, pour l'envoi des courriels.
+- `FRONTEND_BASE_URL`, l'adresse publique du site utilisée dans les liens de
+  gestion envoyés par courriel. Cette variable est obligatoire : définissez-la
+  sur le domaine accessible par les visiteurs, par exemple
+  `https://visites.example.org`.
+- `STORAGE_BUCKET_NAME`, `STORAGE_BUCKET_URL`, `STORAGE_ACCESS_KEY_ID`,
+  `STORAGE_ACCESS_KEY` et `STORAGE_REGION`, pour le stockage des photos.
+
+Les paramètres présents dans `Backend_cri_ere/.env` doivent correspondre à
+ceux du `.env` racine, utilisé par Docker Compose pour créer la base. Ne
+versionnez ni ces fichiers ni les credentials Firebase ou les clés de stockage.
+
+## Installation et lancement
+
+Depuis ce dossier :
 
 ```bash
-uv run alembic revision --autogenerate -m "initial schema"
+uv sync
+uv run alembic upgrade head
+uv run dev
+```
+
+L'API écoute sur le port `8000`, y compris sur le réseau local. La documentation
+interactive est disponible à http://localhost:8000/docs et le contrôle de santé
+à http://localhost:8000/health.
+
+Pour lancer la base depuis la racine du dépôt :
+
+```bash
+docker compose up -d db-cri-ere
+```
+
+Après chaque mise à jour des migrations, appliquez-les avec :
+
+```bash
 uv run alembic upgrade head
 ```
 
-Pour appliquer les migrations suivantes :
+Pour générer une migration après un changement de modèle :
 
 ```bash
-uv run alembic upgrade head
+uv run alembic revision --autogenerate -m "description du changement"
 ```
 
-## Espace visiteur
+Examinez la migration générée avant de l'appliquer.
 
-Chaque réservation crée un lien de gestion aléatoire envoyé par e-mail. Sa
-valeur n'est enregistrée en base que sous forme de hachage; les opérations de
-consultation, modification et annulation utilisent ce lien comme jeton Bearer.
-Configurer `FRONTEND_BASE_URL` avec l'adresse publique du site pour que les
-liens de confirmation redirigent vers le bon domaine. Appliquer les migrations
-Alembic avant de créer de nouvelles réservations.
+## Fonctionnalités opérationnelles
 
-Les photos de profil sont limitées à 5 Mo et sont déposées dans le bucket
-S3-compatible défini par `STORAGE_BUCKET_NAME`, `STORAGE_BUCKET_URL`,
-`STORAGE_ACCESS_KEY_ID`, `STORAGE_ACCESS_KEY` et `STORAGE_REGION`. Le bucket
-doit autoriser la lecture publique des objets pour que l'URL de photo soit
-affichable sur le site; la clé d'accès du backend doit être limitée aux droits
-nécessaires pour déposer ces objets.
+- Les réservations peuvent être gérées par un lien sécurisé envoyé par
+  courriel. Le jeton est utilisé comme Bearer et seule son empreinte est
+  conservée en base.
+- Les photos de visiteurs sont déposées dans le stockage S3-compatible
+  configuré. Le bucket doit permettre la lecture des photos par le site.
+- Le planificateur s'exécute au démarrage puis envoie chaque jour à 9 h 40,
+  heure de Douala, les rappels prévus pour trois jours avant la visite et le
+  jour même. Les envois sont suivis en base pour éviter les doublons.
+- Une autre tâche s'exécute au démarrage puis toutes les cinq minutes pour
+  marquer comme non effectuées les visites en attente dont la date ou le
+  créneau est passé.
 
-## Rappels de visite
+## Tests
 
-APScheduler vérifie les visites au démarrage puis tous les jours à 9 h 40
-(heure de Douala). Il envoie un rappel aux visites encore en attente trois
-jours avant leur date et le jour même. Les envois sont suivis dans la table
-`rappels_visite` afin d'éviter les doublons ; les erreurs d'envoi sont
-journalisées. Appliquer les migrations Alembic avant de lancer le backend.
+Depuis ce dossier :
 
-Une autre tâche APScheduler s'exécute au démarrage puis toutes les cinq minutes.
-Elle passe les visites toujours en attente à `NON_EFFECTUEE` lorsque la date
-est passée ou lorsque l'heure de fin du créneau est atteinte.
+```bash
+uv run pytest
+```

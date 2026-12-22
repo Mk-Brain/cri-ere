@@ -13,8 +13,6 @@ from backend_cri_ere.models.visitModel import StatutVisite, Visite
 from backend_cri_ere.models.visitorModel import Visiteur
 from backend_cri_ere.schemas.visit import (
     PrivateVisitCreationInput,
-    VisitEmailRequest,
-    VisitEmailResponse,
     VisitePublic,
     VisiteStatusUpdate,
     VisteUpdate,
@@ -123,7 +121,6 @@ def get_visites(
             "items": [VisitePublic.model_validate(visite) for visite in visites],
             "itemCount": total_count,
         }
-    print(payload)
     return payload
 
 

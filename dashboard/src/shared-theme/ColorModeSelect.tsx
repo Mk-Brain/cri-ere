@@ -8,7 +8,6 @@ export default function ColorModeSelect(props: SelectProps) {
   if (!mode) {
     return null;
   }
-  console.log(mode);
   return (
     <FormControl sx={{ m: 1, minWidth: 120 }} size="small">
       <InputLabel id="demo-select-small-label">Mode</InputLabel>

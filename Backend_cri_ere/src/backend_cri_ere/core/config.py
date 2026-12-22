@@ -1,17 +1,15 @@
 from pathlib import Path
 from typing import List
-from pydantic import AnyHttpUrl, MySQLDsn, computed_field
+from pydantic import AnyHttpUrl, computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-ENV_FILE_PATH = env_file = Path(__file__).resolve().parents[3] / ".env"
+ENV_FILE_PATH = Path(__file__).resolve().parents[3] / ".env"
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "Backend CRI ERE"
     
-    BACKEND_CORS_ORIGINS: List[AnyHttpUrl] = [
-        "http://localhost:5173",
-    ]
+    BACKEND_CORS_ORIGINS: List[AnyHttpUrl]
 
     # Paramètres individuels de la base de données
     DB_HOST: str = "localhost"
@@ -24,7 +22,7 @@ class Settings(BaseSettings):
 
     RESEND_API_KEY: str
 
-    FRONTEND_BASE_URL: str = "http://192.168.10.150:5173"
+    FRONTEND_BASE_URL: AnyHttpUrl
 
     # Paramètres de stockage
     STORAGE_BUCKET_NAME: str

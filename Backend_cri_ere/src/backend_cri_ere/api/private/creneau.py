@@ -1,4 +1,3 @@
-import json
 from typing import Any
 
 from backend_cri_ere.crud.database import db_session
@@ -103,7 +102,6 @@ def get_creneaux(
             ],
             "itemCount": total_count,
         }
-    print(payload)
     return payload
 
 

@@ -6,10 +6,6 @@ Create Date: 2026-11-21 08:55:52.421179
 """
 from typing import Sequence, Union
 
-from alembic import op
-import sqlalchemy as sa
-
-
 revision: str = 'ff6e51329a75'
 down_revision: Union[str, Sequence[str], None] = 'b07832a828a1'
 branch_labels: Union[str, Sequence[str], None] = None

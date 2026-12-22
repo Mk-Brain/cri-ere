@@ -1,7 +1,6 @@
 import logging
 from typing import Any
 from html import escape
-import json
 from backend_cri_ere.schemas.visit import VisitEmailRequest, VisitEmailResponse
 import resend
 from backend_cri_ere.core.config import settings
@@ -126,7 +125,6 @@ def get_visiteurs(
             ],
             "itemCount": total_count,
         }
-    print(payload)
     return payload
 
 
@@ -182,7 +180,6 @@ def addvisiteur(
         sql = select(Visiteur).where(Visiteur.email == new_visiteur.email).limit(1)
         user_db = session.exec(sql).first()
         if user_db:
-            print(f"Un visiteur avec l'email {user_db.email} existe déjà.")
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Un visiteur avec cet email existe déjà.",

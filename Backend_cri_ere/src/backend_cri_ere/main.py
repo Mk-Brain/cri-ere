@@ -5,7 +5,6 @@ from zoneinfo import ZoneInfo
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
-import boto3
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
@@ -79,12 +78,10 @@ if settings.BACKEND_CORS_ORIGINS:
         allow_origins=[
             str(origin).rstrip("/") for origin in settings.BACKEND_CORS_ORIGINS
         ],
-        allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$",
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
-print(f"BACKEND_CORS_ORIGINS: {settings.BACKEND_CORS_ORIGINS}")
 
 
 @app.get("/")

@@ -35,8 +35,6 @@ export function getOne(id: number): Promise<CreneauHoraire> {
 export function createOne(
   data: Omit<CreneauHoraire, "id_creneau">,
 ): Promise<CreneauHoraire> {
-  console.log(data);
-  
   return APIClient.request<CreneauHoraire>("/creneaux/new", {
     method: "POST",
     body: JSON.stringify(data),

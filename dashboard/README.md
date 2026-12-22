@@ -1,78 +1,69 @@
-# React + TypeScript + Vite
+# Tableau de bord CRI-ERE
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Interface d'administration permettant de gérer les visites, messages, visiteurs,
+créneaux, guides et parcours. Le tableau de bord utilise React, TypeScript,
+Material UI et Firebase Authentication.
 
-Currently, two official plugins are available:
+## Prérequis
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Node.js et npm
+- L'API CRI-ERE en cours d'exécution
+- Un projet Firebase configuré pour l'authentification des administrateurs
 
-## React Compiler
+## Configuration Firebase
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+Créez un fichier local `dashboard/.env` à partir de la configuration de
+l'application Web Firebase. Il doit définir les variables suivantes :
 
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```dotenv
+VITE_FIREBASE_API_KEY=...
+VITE_FIREBASE_AUTH_DOMAIN=...
+VITE_FIREBASE_PROJECT_ID=...
+VITE_FIREBASE_STORAGE_BUCKET=...
+VITE_FIREBASE_MESSAGING_SENDER_ID=...
+VITE_FIREBASE_APP_ID=...
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Ces paramètres Web sont accessibles au navigateur. Les clés privées Firebase
+Admin ne doivent pas être placées ici : elles appartiennent à la configuration
+du backend. Vérifiez également que les comptes administrateurs autorisés
+existent dans le projet Firebase configuré.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Installation et lancement
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Depuis ce dossier :
 
+```bash
+npm install
+npm run dev
 ```
+
+Le tableau de bord est disponible sur http://localhost:5174. Pour y accéder
+depuis un téléphone ou un autre appareil du même réseau local, utilisez
+l'adresse IP de l'ordinateur avec le port `5174`.
+
+Le client API utilise `/api` par défaut. En développement, Vite transmet les
+requêtes à `http://127.0.0.1:8000` selon
+[`vite.config.ts`](./vite.config.ts). La connexion Firebase sert à authentifier
+l'administrateur; les requêtes à l'API incluent son jeton Firebase.
+
+Pour une API hébergée ailleurs, définissez `VITE_API_URL` dans `dashboard/.env`,
+par exemple :
+
+```dotenv
+VITE_API_URL=https://api.example.org/api
+```
+
+Les variables `VITE_*` sont intégrées au bundle navigateur et ne doivent
+contenir aucun secret.
+
+## Commandes
+
+```bash
+npm run dev       # serveur de développement
+npm run build     # vérification TypeScript et build de production
+npm run lint      # vérification ESLint
+npm run preview   # prévisualisation du build
+```
+
+Les fichiers du build de production se trouvent dans `dist/`.

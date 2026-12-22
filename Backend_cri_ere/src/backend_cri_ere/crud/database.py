@@ -1,7 +1,5 @@
 from contextlib import contextmanager
-from typing import Annotated
 
-from fastapi import Depends
 from sqlmodel import create_engine, Session
 from backend_cri_ere.core.config import settings
 import backend_cri_ere.models  # noqa: F401

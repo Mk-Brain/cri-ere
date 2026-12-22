@@ -144,7 +144,6 @@ export default function DashboardHeader({
                   .catch((error) => {
                     // An error happened.
                     setErrorMessage(error as string);
-                    console.log(error);
                   });
               }}
             >

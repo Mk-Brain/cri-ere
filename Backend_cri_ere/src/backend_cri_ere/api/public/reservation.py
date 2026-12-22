@@ -1,6 +1,7 @@
 from datetime import date
 import hashlib
 from html import escape
+import logging
 import secrets
 from typing import Any
 from urllib.parse import quote
@@ -32,6 +33,7 @@ from backend_cri_ere.services.visitor_photo import (
 
 router = APIRouter(prefix="/api/reservation", tags=["reservation"])
 visitor_access_bearer = HTTPBearer(auto_error=False)
+logger = logging.getLogger(__name__)
 
 core_setting = Settings()
 
@@ -302,7 +304,7 @@ def create_public_reservation(
             start_time = creneau.heure_debut.strftime("%H:%M")
             end_time = creneau.heure_fin.strftime("%H:%M")
             management_url = (
-                f"{settings.FRONTEND_BASE_URL.rstrip('/')}/visite"
+                f"{str(settings.FRONTEND_BASE_URL).rstrip('/')}/visite"
                 f"?token={quote(management_token, safe='')}"
             )
             people_label = (
@@ -347,10 +349,9 @@ def create_public_reservation(
                 "html": html_body,
             }
             try:
-                email: resend.Emails.SendResponse = resend.Emails.send(params=params)
-                print(email)
-            except Exception as e:
-                print(f"Erreur lors de l'envoi de l'email : {e}")
+                resend.Emails.send(params=params)
+            except Exception:
+                logger.exception("Erreur lors de l'envoi de l'email")
 
             return {
                 "id_visite": visite.id_visite,
